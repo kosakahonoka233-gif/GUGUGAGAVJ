@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>ググガガVJ 説明書</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 16mm 16mm 18mm 16mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      margin: 0;
+      padding: 0;
+      font-size: 9.7pt;
+      line-height: 1.65;
+    }
+    .header-banner {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 18px 22px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #164e63 100%);
+      color: #f8fafc;
+      margin-bottom: 18px;
+    }
+    .header-banner img {
+      width: 72px;
+      height: 72px;
+      border-radius: 16px;
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .header-title h1 {
+      margin: 0 0 4px 0;
+      font-size: 20pt;
+      letter-spacing: 0.4px;
+      color: #ffffff;
+    }
+    .header-title p {
+      margin: 0;
+      font-size: 9.3pt;
+      color: #cbd5e1;
+    }
+    .badge-row {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 8pt;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+    h2 {
+      font-size: 12.2pt;
+      color: #0f172a;
+      margin: 16px 0 9px 0;
+      padding: 5px 12px;
+      border-left: 4px solid #0284c7;
+      background: #f1f5f9;
+      border-radius: 0 8px 8px 0;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 10.1pt;
+      color: #0369a1;
+      margin: 9px 0 4px 0;
+      page-break-after: avoid;
+    }
+    p { margin: 4px 0 8px 0; }
+    ul, ol { margin: 4px 0 9px 0; padding-left: 20px; }
+    li { margin-bottom: 4px; }
+    .card {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+      break-inside: avoid;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+      break-inside: avoid;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+      break-inside: avoid;
+    }
+    .step-box {
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .step-num {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      line-height: 20px;
+      text-align: center;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #fff;
+      font-size: 8.6pt;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .layout-map {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 8px 0 12px 0;
+      break-inside: avoid;
+    }
+    .layout-top {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 8px 12px;
+      font-size: 8.4pt;
+      font-weight: 600;
+      text-align: center;
+    }
+    .layout-body {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      background: #ffffff;
+    }
+    .layout-left {
+      padding: 10px;
+      border-right: 1px dashed #cbd5e1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      align-content: start;
+    }
+    .layout-right {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .zone {
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 8.3pt;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+    }
+    .zone-a { border-color: #06b6d4; background: #ecfeff; }
+    .zone-b { border-color: #ec4899; background: #fdf2f8; }
+    .zone-c { border-color: #f59e0b; background: #fffbeb; }
+    .zone-d { border-color: #8b5cf6; background: #f5f3ff; }
+    .zone-pgm { border-color: #ef4444; background: #fef2f2; }
+    .deck-note {
+      grid-column: 1 / -1;
+      font-size: 8.2pt;
+      color: #475569;
+      background: #f1f5f9;
+      border-radius: 6px;
+      padding: 6px 9px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 12px 0;
+      font-size: 8.9pt;
+      break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-family: Consolas, "Yu Gothic UI", monospace;
+      font-size: 8.3pt;
+      font-weight: 700;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+    }
+    .tip {
+      border-left: 4px solid #10b981;
+      background: #ecfdf5;
+      padding: 9px 13px;
+      border-radius: 0 10px 10px 0;
+      margin: 8px 0 10px 0;
+      font-size: 9pt;
+      break-inside: avoid;
+    }
+    .warn {
+      border-left: 4px solid #f59e0b;
+      background: #fffbeb;
+      padding: 9px 13px;
+      border-radius: 0 10px 10px 0;
+      margin: 8px 0 10px 0;
+      font-size: 9pt;
+      break-inside: avoid;
+    }
+    .footer {
+      margin-top: 16px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 8.2pt;
+      color: #64748b;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <div class="header-banner">
+    <img src="../public/app-icon.png" alt="ググガガVJ" />
+    <div class="header-title">
+      <h1>ググガガVJ 説明書</h1>
+      <p>4デッキ対応 VJ ソフト ／ YouTube・Bilibili 再生 ＆ アニソン Shazam 検索</p>
+      <div class="badge-row">
+        <span class="badge">v1.1</span>
+        <span class="badge">WebGL 2.0</span>
+        <span class="badge">Pro DJ Link</span>
+        <span class="badge">YouTube / Bilibili</span>
+        <span class="badge">Shazam 連携</span>
+        <span class="badge">日 / 中 / 英</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Basic Flow -->
+  <h2>1. 基本の流れ</h2>
+  <div class="grid-3">
+    <div class="step-box">
+      <p><span class="step-num">1</span><strong>映像を入れる</strong></p>
+      <p style="font-size:8.7pt;margin:0;">動画や画像をデッキへドラッグ＆ドロップするか、YouTube / Bilibili の URL をコピーして <span class="pill">読込</span> を押します（空欄ならクリップボードから自動入力）。</p>
+    </div>
+    <div class="step-box">
+      <p><span class="step-num">2</span><strong>フェーダーで切替</strong></p>
+      <p style="font-size:8.7pt;margin:0;">右のクロスフェーダーを動かすか、エフェクトを選んで <span class="pill">オート切替</span> を押すと映像が切り替わります。</p>
+    </div>
+    <div class="step-box">
+      <p><span class="step-num">3</span><strong>外部モニターに出す</strong></p>
+      <p style="font-size:8.7pt;margin:0;">上部の <span class="pill">外部出力</span> を押すと、サブモニターやプロジェクターにフルスクリーン出力されます。</p>
+    </div>
+  </div>
+
+  <!-- 2. Screen Layout -->
+  <h2>2. 画面の見かた</h2>
+  <div class="layout-map">
+    <div class="layout-top">
+      上部バー：2/4デッキ切替 ｜ 画質 (1080p60 / 720p30) ｜ Pro DJ Link ｜ Shazam ｜ MIDI ｜ Cookies ｜ 音声出力 ｜ 外部出力・ソース選択 ｜ テーマ ｜ 言語
+    </div>
+    <div class="layout-body">
+      <div class="layout-left">
+        <div class="zone zone-a"><strong>DECK A</strong><br/>2デッキ／4デッキ共通</div>
+        <div class="zone zone-b"><strong>DECK B</strong><br/>2デッキ／4デッキ共通</div>
+        <div class="zone zone-c"><strong>DECK C</strong><br/>4デッキモードのみ表示</div>
+        <div class="zone zone-d"><strong>DECK D</strong><br/>4デッキモードのみ表示</div>
+        <div class="deck-note">
+          ※ 各デッキの操作（読込・シーク・倍速・描画モード・トリミング・FX・CUE）は共通です。2デッキ表示に戻しても C / D の再生は止まりません。
+        </div>
+      </div>
+      <div class="layout-right">
+        <div class="zone zone-pgm"><strong>メイン出力 (PGM)</strong><br/>外部出力と 1:1 同期する本番プレビュー。右上に <span class="pill">Now Playing</span>・<span class="pill">画像レイヤー</span>・<span class="pill">ブラックアウト</span> を配置。</div>
+        <div class="zone"><strong>画面レイアウト</strong><br/>ミックス／左右分割／上下分割／4分割／PiP／3分割／4連縦並び</div>
+        <div class="zone"><strong>クロスフェーダー</strong><br/>左右に割り当てるデッキ（A〜D）とトランジションを設定します。</div>
+        <div class="zone"><strong>マスターFX</strong><br/>出力全体にかけるエフェクト（RGBずれ・万華鏡・エッジ検出・モザイク・ストロボ・階調反転・色調）。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Media & Cookies -->
+  <h2>3. 映像の読み込み・Cookies 設定</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3>ローカルファイル</h3>
+      <ul>
+        <li>MP4 / WebM / M4V はそのまま再生できます。透過 PNG やロゴ画像を複数重ねたい場合は、メイン出力の <span class="pill">ブラックアウト</span> 横にある <span class="pill">画像レイヤー</span> から専用フローティングウィンドウを開き、複数枚の重ね順・透明度・位置・拡大縮小を外部出力と 1:1 同期して操作できます。</li>
+        <li>MKV / AVI / MOV / FLV / TS も内蔵 FFmpeg で自動変換されるため、ドロップするだけで再生可能です。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>YouTube / Bilibili URL</h3>
+      <ul>
+        <li>URL をコピーして <span class="pill">読込</span> を押すと自動で貼り付けて H.264 1080p で再生します。</li>
+        <li>再生開始後に裏でローカルキャッシュするため、ループやシーク時に途切れにくくなります。</li>
+        <li>通常の読込で開けない配信ページなどは <span class="pill">キャプチャ</span> を使ってください。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Cookies 連携（YouTube のログイン確認回避・Bilibili 高画質用）</h3>
+    <p>上部の <span class="pill">Cookies</span> から設定します。読み込みに成功すると緑色の <strong>Cookie ✓（YT ✓ / Bilibili ✓）</strong> になります。</p>
+    <ul>
+      <li><strong>Firefox</strong>：Firefox でログインした状態で <span class="pill">Firefox から同期</span> を押すだけです（ブラウザを閉じる必要はありません）。</li>
+      <li><strong>Chrome / Edge</strong>：拡張機能「Get cookies.txt LOCALLY」で取得し、<span class="pill">インポート</span> または <span class="pill">貼り付け</span> で保存してください。</li>
+      <li><strong>Bilibili 単体</strong>：<span class="pill">Bilibili にログイン</span> からアプリ内でログインしてウィンドウを閉じると自動反映されます。</li>
+    </ul>
+  </div>
+
+  <!-- 4. Mixing & Output -->
+  <h2>4. デッキ切替・画面分割・外部出力</h2>
+  <div class="card">
+    <h3>A〜D の自由なクロスフェード（例：B から C へ）</h3>
+    <ol>
+      <li>クロスフェーダー横にある左右の <span class="pill">A B C D</span> ボタンで、左と右のデッキを選びます。</li>
+      <li>現在 <code>A ↔ B</code> で B が出力中の場合、左で <strong>B</strong> を押すと自動で <code>B ↔ A</code> に反転（映像は途切れません）。続けて右で <strong>C</strong> を選ぶと C が 100% になり、外れた A は自動で 0% になります。</li>
+      <li>トランジション（フェード／ワイプ／グリッチ／ズームブラー）を選び、フェーダーを動かすか <span class="pill">オート切替</span> を押します（エフェクトを選んだだけでは切り替わりません）。</li>
+    </ol>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:24%;">項目</th>
+        <th style="width:76%;">説明</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>画面レイアウト</strong></td>
+        <td>ミックス、左右／上下分割（<code>A/B</code>・<code>A/D</code>・<code>B/C</code>・<code>C/D</code> を選択可）、4分割、PiP、3分割、4連縦並びの7種類を切り替えられます。</td>
+      </tr>
+      <tr>
+        <td><strong>外部出力・ソース選択</strong></td>
+        <td><span class="pill">外部出力</span> 横の矢印メニューから、出力先モニターと出力ソース（<strong>PGM</strong> または <strong>A〜D 単体</strong>）を選べます。</td>
+      </tr>
+      <tr>
+        <td><strong>トリミング・描画モード</strong></td>
+        <td>デッキごとに6種の描画モード（通常／加算／乗算／スクリーン／差の絶対値／除外）、位置・拡大・回転・上下左右トリム（黒帯カット用）が使えます。</td>
+      </tr>
+      <tr>
+        <td><strong>CUE 試聴（ヘッドホン）</strong></td>
+        <td>上部 <span class="pill">音声出力</span> で「メイン出力 (PA)」と「モニター出力 (CUE)」に別々のオーディオ機器を指定すると、各デッキの <span class="pill">CUE</span> でヘッドホンだけ試聴できます。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 5. Shazam -->
+  <h2>5. Shazam ウィンドウ（アニソン検索）</h2>
+  <div class="card">
+    <p>DJ が流している曲をマイクで聴き取り、該当するアニメ映像を検索してそのままデッキへ送れます。起動時は開かず、上部の <span class="pill">Shazam</span> ボタンで開閉します。</p>
+    <ol>
+      <li><strong>マイクと感度</strong>：入力デバイスを選びます。普段は <strong>自動 (AGC)</strong> のままで問題ありません。クラブの爆音や小音量で合わないときはスライダーで <strong>手動（0.2x〜12x）</strong> にし、録音中の <span class="pill">IN</span> メーターが緑〜黄（40〜75%）に収まるように調整してください。</li>
+      <li><strong>聴き取り</strong>：<span class="pill">聴き取り</span> を押すと録音中だけ本アプリの音が自動でミュートされます。4.5秒でヒットすればその場で終了し、ヒットしなかった場合のみ最大12秒まで録音します。</li>
+      <li><strong>検索結果（最大10件：YouTube 5件＋Bilibili 5件）</strong>：
+        <ul>
+          <li>曲名・作品名・放送期をもとに検索し、AI生成タグ・歌ってみた／演奏してみた・手描き・音ゲー譜面・別シーズンの曲は自動で省きます。</li>
+          <li>順位はプラットフォームを問わず <strong>ノンクレジット OP/ED ＞ 本編 OP/ED・挿入歌・公式 MV ＞ 2.5次元ライブ映像 ＞ PV ＞ MAD</strong> の順です。公式チャンネルのみ <span class="pill">公式</span> が付きます。</li>
+        </ul>
+      </li>
+      <li><strong>デッキへ読込</strong>：サムネイル下の <span class="pill">A</span> <span class="pill">B</span> <span class="pill">C</span> <span class="pill">D</span> を押すと対象デッキに読み込まれます。検索欄から曲名・作品名で手動検索もできます。</li>
+    </ol>
+  </div>
+
+  <!-- 6. MIDI -->
+  <h2>6. MIDI コントローラー連携</h2>
+  <div class="card">
+    <ul>
+      <li><strong>自動認識＆複数台接続</strong>：USB MIDI 機器をつなぐと自動で認識し、複数台の同時使用にも対応します（例：<code>nanoKONTROL2</code> でフェーダー操作＋<code>LPD8</code> でエフェクト操作）。</li>
+      <li><strong>内蔵プリセット（4機種）</strong>：<code>KORG nanoKONTROL2</code>・<code>AKAI MIDImix</code>・<code>Numark DJ2GO2 Touch</code>（ジョグでの細かなシーク対応）・<code>AKAI LPD8</code>（押している間だけ効くモメンタリーFXパッド＋8ノブ）。</li>
+      <li><strong>MIDI Learn ＆ LED 同期</strong>：上部の <span class="pill">MIDI Learn</span> を押して画面のツマミやボタンを選び、ハード側を動かすだけで割り当て保存できます（右クリックで解除・JSON 書出/読込可）。CUE やミュートの ON/OFF に合わせてコントローラー側の LED も自動で点灯／消灯します。</li>
+    </ul>
+  </div>
+
+  <!-- 7. Pro DJ Link -->
+  <h2>7. Pro DJ Link（CDJ / DJM 連携）</h2>
+  <div class="card">
+    <ul>
+      <li><strong>LAN ケーブル直結で曲情報・BPM を取得</strong>：CDJ / DJM と同じ LAN ハブに有線接続し、上部の <span class="pill">LINK: OFF</span> から有線アダプター（<code>169.254.x.x</code> 優先）を選んで接続します。既定の仮想 CDJ 番号は <strong>ID 5</strong>（CDJ-2000NXS2 の4台上限・CDJ-3000 の6台上限に対応、パッシブ監視も選択可能）。</li>
+      <li><strong>On-Air 判定＆ Shazam 自動切替</strong>：フェーダーを上げる前から <code>NEXT CUE</code> として次の曲名とジャケットを確認でき、<span class="pill">映像を検索</span> からアニソン映像をすぐ探せます。CDJ が On-Air 中は Shazam 待機を自動で一時停止し、LAN 切断時は Shazam／音声ビート検出へ自動で切り替わります。</li>
+      <li><strong>3つのビジュアル連動</strong>：① <strong>Now Playing すりガラスカード</strong>（メイン再生中デッキ／ミックス時は 50% 超の側を自動表示。<strong>ダブルクリック／鉛筆でテキスト編集</strong>、既定 50% のすりガラス透明度＆色調調整、ドラッグ移動・拡大縮小・非表示とも外部出力と 1:1 完全同期）；② <strong>Beat-Sync エフェクト</strong>（DJ のローカットやフィルターに影響されず、Beat Grid 同期でズーム衝撃／RGBパルス／ストロボを発火）；③ <strong>On-Air 自動切替</strong>（任意 ON で CDJ 1〜4 に合わせて Deck A〜D を自動クロスフェード）。</li>
+      <li><strong>機材なしデモモード</strong>：手元に CDJ がなくても、パネル下の <span class="pill">デモ開始</span> で仮想 CDJ-3000＋DJM-A9 の切替や Beat-Sync 動作をそのままテストできます。</li>
+    </ul>
+  </div>
+
+  <!-- 8. FAQ -->
+  <h2>8. よくある質問</h2>
+  <div class="tip">
+    <strong>負荷を下げたいとき：</strong>上部バーで <strong>高画質 1080p60</strong> と <strong>軽量 720p30</strong> を切り替えられます。不透明度 0% かつミュートのデッキは自動で処理を抑える仕組みになっています。
+  </div>
+  <div class="warn">
+    <ul style="margin:0;">
+      <li><strong>一部キャラソンや特典曲が認識されない：</strong>サブスク未配信の曲は Shazam 側に登録されていないことがあります。その場合は検索欄に作品名や曲名を直接入れて探してください。</li>
+      <li><strong>YouTube / Bilibili が急に読み込めなくなった：</strong>Cookies の期限切れが多いため、上部 <span class="pill">Cookies</span> から再同期または最新の <code>cookies.txt</code> を入れ直してください。</li>
+      <li><strong>exe のアイコンがペンギンに変わらない：</strong>Windows のアイコンキャッシュが残っている場合があります。フォルダ内で <code>F5</code> を押すか、フォルダを別名コピーすると更新されます。</li>
+    </ul>
+  </div>
+
+  <div class="footer">
+    ググガガVJ / GUGUGAGAVJ v1.1 · 日本語説明書
+  </div>
+</body>
+</html>

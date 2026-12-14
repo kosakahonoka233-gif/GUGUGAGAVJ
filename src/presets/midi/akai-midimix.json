@@ -1,0 +1,33 @@
+{
+  "id": "akai-midimix",
+  "name": "AKAI MIDImix",
+  "matchRegex": "midimix",
+  "description": "4-Deck Opacity faders, Master brightness, 3 knob rows (FX1 / FX2 / Rotation), and Visual Mute pads with LED feedback",
+  "mappings": [
+    { "channel": 1, "type": "cc", "number": 19, "target": "deck.A.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 23, "target": "deck.B.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 27, "target": "deck.C.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 31, "target": "deck.D.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 62, "target": "master.opacity", "mode": "absolute", "ledFeedback": false },
+
+    { "channel": 1, "type": "cc", "number": 16, "target": "deck.A.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 20, "target": "deck.B.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 24, "target": "deck.C.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 28, "target": "deck.D.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+
+    { "channel": 1, "type": "cc", "number": 17, "target": "deck.A.fx.kaleidoscope", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 21, "target": "deck.B.fx.kaleidoscope", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 25, "target": "deck.C.fx.kaleidoscope", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 29, "target": "deck.D.fx.kaleidoscope", "mode": "absolute", "ledFeedback": false },
+
+    { "channel": 1, "type": "cc", "number": 18, "target": "deck.A.rotation", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 22, "target": "deck.B.rotation", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 26, "target": "deck.C.rotation", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 30, "target": "deck.D.rotation", "mode": "absolute", "ledFeedback": false },
+
+    { "channel": 1, "type": "note", "number": 1, "target": "deck.A.visualMute", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 4, "target": "deck.B.visualMute", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 7, "target": "deck.C.visualMute", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 10, "target": "deck.D.visualMute", "mode": "toggle", "ledFeedback": true }
+  ]
+}

@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build & Electron packaging outputs
+dist/
+dist-electron/
+release/
+
+# Large prebuilt binaries (attached via GitHub Releases instead of git history)
+bin/*.exe
+bin/yt-dlp
+build/ffmpeg-win-x64/
+build/shazam-build/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+*.spec
+
+# User auth cookies & local logs
+*cookies*.txt
+stream-auth.json
+*.log
+.DS_Store
+Thumbs.db

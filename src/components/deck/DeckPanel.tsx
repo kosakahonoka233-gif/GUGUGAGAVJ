@@ -1,0 +1,1641 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Play,
+  Pause,
+  Repeat,
+  FolderOpen,
+  Link2,
+  Headphones,
+  Volume2,
+  VolumeX,
+  Upload,
+  Sparkles,
+  Crop,
+  RotateCcw,
+  Loader2,
+  AlertCircle,
+  X,
+  ScreenShare,
+  ExternalLink,
+} from 'lucide-react';
+import { useVJStore } from '../../store/useVJStore';
+import { videoRegistry } from '../../engine/videoRegistry';
+import {
+  acquireDesktopCaptureStream,
+  attachMediaSource,
+  type MediaAttachment,
+} from '../../engine/mediaLoader';
+import { audioEngine } from '../../engine/audioEngine';
+import { midiManager } from '../../engine/MidiManager';
+import { CaptureSourceModal } from './CaptureSourceModal';
+import { MidiLearnable } from '../midi/MidiLearnable';
+import type { BlendMode, DeckId } from '../../types/vj';
+
+interface DeckPanelProps {
+  deckId: DeckId;
+  hidden?: boolean;
+}
+
+const ACCENT_STYLES = {
+  cyan: {
+    badge: 'bg-neon-cyan/15 text-neon-cyan border-neon-cyan/40',
+    dot: 'bg-neon-cyan shadow-neon-cyan',
+    ring: 'border-neon-cyan/60',
+  },
+  magenta: {
+    badge: 'bg-neon-magenta/15 text-neon-magenta border-neon-magenta/40',
+    dot: 'bg-neon-magenta shadow-neon-magenta',
+    ring: 'border-neon-magenta/60',
+  },
+  amber: {
+    badge: 'bg-neon-amber/15 text-neon-amber border-neon-amber/40',
+    dot: 'bg-neon-amber shadow-neon-amber',
+    ring: 'border-neon-amber/60',
+  },
+  violet: {
+    badge: 'bg-neon-violet/15 text-neon-violet border-neon-violet/40',
+    dot: 'bg-neon-violet',
+    ring: 'border-neon-violet/60',
+  },
+} as const;
+
+const BLEND_MODES: BlendMode[] = [
+  'normal',
+  'add',
+  'multiply',
+  'screen',
+  'difference',
+  'exclusion',
+];
+
+const PLAYBACK_RATES = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+
+function isImageFileName(name: string): boolean {
+  return /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(name);
+}
+
+function formatTimecode(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00.0';
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  const tenths = Math.floor((seconds % 1) * 10);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+}
+
+export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) => {
+  const { t } = useTranslation();
+  const deck = useVJStore((s) => s.decks[deckId]);
+  const blackout = useVJStore((s) => s.master.blackout);
+  const setDeckSource = useVJStore((s) => s.setDeckSource);
+  const clearDeck = useVJStore((s) => s.clearDeck);
+  const toggleDeckPlay = useVJStore((s) => s.toggleDeckPlay);
+  const toggleDeckLoop = useVJStore((s) => s.toggleDeckLoop);
+  const setDeckPlaybackRate = useVJStore((s) => s.setDeckPlaybackRate);
+  const setDeckTime = useVJStore((s) => s.setDeckTime);
+  const setDeckOpacity = useVJStore((s) => s.setDeckOpacity);
+  const setDeckBlendMode = useVJStore((s) => s.setDeckBlendMode);
+  const setDeckTransform = useVJStore((s) => s.setDeckTransform);
+  const setDeckCrop = useVJStore((s) => s.setDeckCrop);
+  const resetDeckGeometry = useVJStore((s) => s.resetDeckGeometry);
+  const setDeckFilter = useVJStore((s) => s.setDeckFilter);
+  const resetDeckFilters = useVJStore((s) => s.resetDeckFilters);
+  const toggleDeckCue = useVJStore((s) => s.toggleDeckCue);
+  const toggleDeckMute = useVJStore((s) => s.toggleDeckMute);
+  const setDeckGain = useVJStore((s) => s.setDeckGain);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const attachmentRef = useRef<MediaAttachment | null>(null);
+  const seekTimerRef = useRef<number | null>(null);
+  const seekOffsetRef = useRef<number>(0);
+  const knownDurationRef = useRef<number>(0);
+  const isScrubbingRef = useRef<boolean>(false);
+  const pendingSeekRef = useRef<boolean>(false);
+  const seekGraceUntilRef = useRef<number>(0);
+  const originalOnlineUrlRef = useRef<string | null>(null);
+  const recoveryAttemptRef = useRef<number>(0);
+  const recoveryInFlightRef = useRef<boolean>(false);
+  const stallTimerRef = useRef<number | null>(null);
+  const resolveSeqRef = useRef<number>(0);
+  const resolveAndLoadUrlRef = useRef<
+    (
+      url: string,
+      overrideMeta?: { title?: string; artist?: string; artworkDataUrl?: string }
+    ) => Promise<void>
+  >(async () => {});
+  const imgDragRef = useRef<{
+    mode: 'move' | 'scale';
+    startX: number;
+    startY: number;
+    origOffsetX: number;
+    origOffsetY: number;
+    origScale: number;
+    rectW: number;
+    rectH: number;
+  } | null>(null);
+  const [imgDragMode, setImgDragMode] = useState<'move' | 'scale' | null>(null);
+
+  const isOffscreen = deck.sourceUrl.startsWith('capture://offscreen:');
+  const isImage = deck.sourceType === 'image';
+  const isServerSeekable =
+    deck.sourceUrl.includes('/mux?') || deck.needsRemux;
+
+  const [urlInput, setUrlInput] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
+  const [showGeometry, setShowGeometry] = useState(false);
+  const [showFxEq, setShowFxEq] = useState(false);
+  const [showCaptureModal, setShowCaptureModal] = useState(false);
+  const [isResolving, setIsResolving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
+  // Register live video & image elements with the WebGL 2.0 zero-copy texture registry
+  useEffect(() => {
+    videoRegistry.register(deckId, videoRef.current);
+    videoRegistry.registerImage(deckId, imgRef.current);
+    return () => {
+      videoRegistry.register(deckId, null);
+      videoRegistry.registerImage(deckId, null);
+    };
+  }, [deckId, isImage]);
+
+  // Attach MP4/WebM/Remux/HLS stream cleanly whenever sourceUrl changes
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    attachmentRef.current?.destroy();
+    if (isImage) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      attachmentRef.current = null;
+      return;
+    }
+    attachmentRef.current = attachMediaSource(video, deck.sourceUrl, deck.isHls);
+
+    return () => {
+      attachmentRef.current?.destroy();
+      attachmentRef.current = null;
+    };
+  }, [deck.sourceUrl, deck.isHls, isImage]);
+
+  const accent = ACCENT_STYLES[deck.accentColor];
+  const isIdleThrottled = deck.opacity === 0 && deck.audio.muted && !deck.audio.cueEnabled;
+
+  // Keep HTMLVideoElement synchronized with store transport state & Web Audio Engine
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !deck.sourceUrl || isImage) return;
+    if (deck.sourceUrl.startsWith('capture://')) {
+      void window.luminaAPI?.controlWebpageCapture(
+        deckId,
+        deck.isPlaying ? 'play' : 'pause'
+      );
+      return;
+    }
+    if (deck.isPlaying) {
+      audioEngine.attachDeckVideo(deckId, video);
+      void audioEngine.resume();
+      video.play().catch(() => {
+        // Ignore autoplay interruption
+      });
+    } else {
+      video.pause();
+    }
+  }, [deck.isPlaying, deck.sourceUrl, deckId, isImage]);
+
+  // Wake up background video immediately when opacity rises (e.g., switching D -> A on laptop GPUs)
+  useEffect(() => {
+    const video = videoRef.current;
+    if (
+      !video ||
+      !deck.sourceUrl ||
+      isImage ||
+      deck.sourceUrl.startsWith('capture://') ||
+      !deck.isPlaying ||
+      deck.opacity <= 0.01
+    ) {
+      return;
+    }
+    if (video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      audioEngine.attachDeckVideo(deckId, video);
+      void audioEngine.resume();
+      video.play().catch(() => {});
+    }
+  }, [deck.opacity, deck.isPlaying, deck.sourceUrl, deckId, isImage]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.loop = deck.isLooping;
+    if (deck.sourceUrl.startsWith('capture://')) {
+      void window.luminaAPI?.controlWebpageCapture(deckId, 'loop', deck.isLooping);
+    }
+  }, [deck.isLooping, deck.sourceUrl, deckId]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.playbackRate = deck.playbackRate;
+    if (deck.sourceUrl.startsWith('capture://')) {
+      void window.luminaAPI?.controlWebpageCapture(deckId, 'rate', deck.playbackRate);
+    }
+  }, [deck.playbackRate, deck.sourceUrl, deckId]);
+
+  useEffect(() => {
+    if (!deck.sourceUrl.startsWith('capture://')) return;
+    void window.luminaAPI?.controlWebpageCapture(
+      deckId,
+      deck.audio.muted || blackout ? 'mute' : 'unmute'
+    );
+  }, [deck.audio.muted, blackout, deck.sourceUrl, deckId]);
+
+  // Sync Deck volume fader directly to Webpage Capture (independent of A/B visual crossfader)
+  useEffect(() => {
+    if (!deck.sourceUrl.startsWith('capture://')) return;
+    const effectiveVol = Math.max(0, Math.min(1, deck.audio.gain));
+    void window.luminaAPI?.controlWebpageCapture(deckId, 'volume', effectiveVol);
+  }, [deck.audio.gain, deck.sourceUrl, deckId]);
+
+  // Sync live video timecode & duration from background webpage capture
+  useEffect(() => {
+    if (!deck.sourceUrl.startsWith('capture://')) return;
+    let active = true;
+    const poll = async () => {
+      const info = await window.luminaAPI?.getWebpageCaptureTime(deckId);
+      if (active && info) {
+        setDeckTime(deckId, info.currentTime, info.duration);
+      }
+    };
+    void poll();
+    const timer = setInterval(() => void poll(), 500);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [deck.sourceUrl, deckId, setDeckTime]);
+
+  // Lightweight 320x180 @ 15fps preview renderer for zero-window offscreen webpage decks
+  useEffect(() => {
+    if (!isOffscreen) return;
+    videoRegistry.ensureOffscreenListener();
+    const canvas = offscreenCanvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+
+    const previewW = 320;
+    const previewH = 180;
+    const imgData = ctx.createImageData(previewW, previewH);
+    const dst = imgData.data;
+    let lastSeq = -1;
+
+    const timer = setInterval(() => {
+      const frame = videoRegistry.getOffscreenFrame(deckId);
+      if (!frame || frame.seq === lastSeq) return;
+      lastSeq = frame.seq;
+
+      const src = frame.data;
+      const srcW = frame.width;
+      const srcH = frame.height;
+      const scaleX = srcW / previewW;
+      const scaleY = srcH / previewH;
+
+      let dIdx = 0;
+      for (let y = 0; y < previewH; y++) {
+        const sy = Math.min(srcH - 1, Math.floor(y * scaleY));
+        const rowOff = sy * srcW;
+        for (let x = 0; x < previewW; x++) {
+          const sx = Math.min(srcW - 1, Math.floor(x * scaleX));
+          const sIdx = (rowOff + sx) * 4;
+          // BGRA -> RGBA
+          dst[dIdx] = src[sIdx + 2];
+          dst[dIdx + 1] = src[sIdx + 1];
+          dst[dIdx + 2] = src[sIdx];
+          dst[dIdx + 3] = 255;
+          dIdx += 4;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }, 66);
+
+    return () => clearInterval(timer);
+  }, [isOffscreen, deckId]);
+
+  // Clean up object URL and stall watchdog on unmount
+  useEffect(() => {
+    return () => {
+      if (stallTimerRef.current) window.clearTimeout(stallTimerRef.current);
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+      }
+    };
+  }, []);
+
+  const clearStallTimer = () => {
+    if (stallTimerRef.current) {
+      window.clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
+    }
+  };
+
+  // Silent zero-drop stream auto-recovery for live VJ sets:
+  // WebGL holds the last good frame while DeckPanel transparently reconnects (SSD cache / FFmpeg retry / yt-dlp re-resolve)
+  const triggerSilentRecovery = async () => {
+    if (recoveryInFlightRef.current) return;
+    const video = videoRef.current;
+    if (!video || !deck.sourceUrl || isImage || deck.sourceUrl.startsWith('capture://')) return;
+
+    const attempt = recoveryAttemptRef.current + 1;
+    recoveryAttemptRef.current = attempt;
+
+    if (attempt > 3) {
+      setLoadError('Video playback error (stream expired or network dropped). Try re-parsing.');
+      return;
+    }
+
+    recoveryInFlightRef.current = true;
+    clearStallTimer();
+    const resumeAt = Math.max(0, seekOffsetRef.current + (Number.isFinite(video.currentTime) ? video.currentTime : 0));
+
+    try {
+      if (attempt <= 2 && isServerSeekable) {
+        const baseUrl = deck.sourceUrl
+          .replace(/&start=[^&]*/i, '')
+          .replace(/&r=[^&]*/i, '');
+        seekOffsetRef.current = resumeAt;
+        pendingSeekRef.current = true;
+        seekGraceUntilRef.current = Date.now() + 3000;
+        video.src = `${baseUrl}&start=${resumeAt.toFixed(2)}&r=${attempt}`;
+        video.load();
+        if (deck.isPlaying) {
+          audioEngine.attachDeckVideo(deckId, video);
+          void audioEngine.resume();
+          await video.play().catch(() => {});
+        }
+      } else if (originalOnlineUrlRef.current && window.luminaAPI?.resolveStreamUrl) {
+        const fresh = await window.luminaAPI.resolveStreamUrl(originalOnlineUrlRef.current);
+        seekOffsetRef.current = resumeAt;
+        knownDurationRef.current = fresh.duration || knownDurationRef.current;
+        const freshUrl =
+          resumeAt > 1 && fresh.streamUrl.includes('/mux?')
+            ? `${fresh.streamUrl}&start=${resumeAt.toFixed(2)}`
+            : fresh.streamUrl;
+        setDeckSource(deckId, fresh.provider, fresh.title, freshUrl, {
+          isHls: fresh.isHls,
+          duration: fresh.duration,
+        });
+      } else {
+        video.load();
+        if (deck.isPlaying) {
+          await video.play().catch(() => {});
+        }
+      }
+    } catch {
+      if (attempt >= 3) {
+        setLoadError('Video playback error (stream expired or network dropped). Try re-parsing.');
+      }
+    } finally {
+      window.setTimeout(() => {
+        recoveryInFlightRef.current = false;
+      }, 900);
+    }
+  };
+
+  const scheduleStallRecovery = () => {
+    if (!deck.isPlaying || !deck.sourceUrl || isImage || deck.sourceUrl.startsWith('capture://')) {
+      return;
+    }
+    clearStallTimer();
+    stallTimerRef.current = window.setTimeout(() => {
+      const v = videoRef.current;
+      if (v && deck.isPlaying && v.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+        void triggerSilentRecovery();
+      }
+    }, 4500);
+  };
+
+  const loadLocalFile = async (file: File) => {
+    setLoadError(null);
+    originalOnlineUrlRef.current = null;
+    recoveryAttemptRef.current = 0;
+    recoveryInFlightRef.current = false;
+    clearStallTimer();
+    seekOffsetRef.current = 0;
+    knownDurationRef.current = 0;
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+
+    const imgFile = isImageFileName(file.name);
+
+    // In Electron, File objects expose `.path` so MKV/AVI/MOV/FLV can be routed through FFmpeg remuxer
+    const nativePath = (file as File & { path?: string }).path;
+    if (window.luminaAPI && nativePath) {
+      try {
+        const res = await window.luminaAPI.registerLocalVideo(nativePath);
+        setDeckSource(
+          deckId,
+          imgFile ? 'image' : 'local',
+          res.fileName,
+          res.streamUrl,
+          { needsRemux: imgFile ? false : res.needsRemux }
+        );
+        return;
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : 'Failed to load local file');
+        return;
+      }
+    }
+
+    const url = URL.createObjectURL(file);
+    objectUrlRef.current = url;
+    setDeckSource(deckId, imgFile ? 'image' : 'local', file.name, url);
+  };
+
+  const handleOpenLocalClick = async () => {
+    setLoadError(null);
+    if (window.luminaAPI) {
+      try {
+        const res = await window.luminaAPI.openLocalVideoDialog();
+        if (res) {
+          seekOffsetRef.current = 0;
+          knownDurationRef.current = 0;
+          const imgFile = isImageFileName(res.fileName);
+          setDeckSource(
+            deckId,
+            imgFile ? 'image' : 'local',
+            res.fileName,
+            res.streamUrl,
+            { needsRemux: imgFile ? false : res.needsRemux }
+          );
+        }
+        return;
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : 'Failed to open file');
+        return;
+      }
+    }
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) void loadLocalFile(file);
+    e.target.value = '';
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      void loadLocalFile(file);
+    }
+  };
+
+  const resolveAndLoadUrl = async (
+    targetUrl: string,
+    overrideMeta?: { title?: string; artist?: string; artworkDataUrl?: string }
+  ) => {
+    const seq = ++resolveSeqRef.current;
+    setLoadError(null);
+    setFailedUrl(null);
+    if (!window.luminaAPI) {
+      setLoadError('Stream resolution requires Electron desktop runtime.');
+      return;
+    }
+
+    recoveryInFlightRef.current = false;
+    recoveryAttemptRef.current = 0;
+    clearStallTimer();
+    setIsResolving(true);
+    try {
+      const resolved = await window.luminaAPI.resolveStreamUrl(targetUrl);
+      if (seq !== resolveSeqRef.current) return;
+      originalOnlineUrlRef.current = targetUrl;
+      recoveryAttemptRef.current = 0;
+      recoveryInFlightRef.current = false;
+      clearStallTimer();
+      seekOffsetRef.current = 0;
+      knownDurationRef.current = resolved.duration || 0;
+      setDeckSource(deckId, resolved.provider, resolved.title, resolved.streamUrl, {
+        isHls: resolved.isHls,
+        duration: resolved.duration,
+        nowPlayingMeta: {
+          title: overrideMeta?.title || undefined,
+          artist: overrideMeta?.artist || resolved.artist || undefined,
+          artworkDataUrl: overrideMeta?.artworkDataUrl || resolved.thumbnail || null,
+        },
+      });
+      setUrlInput('');
+    } catch (err) {
+      if (seq !== resolveSeqRef.current) return;
+      setLoadError(err instanceof Error ? err.message : 'Failed to resolve stream URL');
+      setFailedUrl(targetUrl);
+    } finally {
+      if (seq === resolveSeqRef.current) {
+        setIsResolving(false);
+      }
+    }
+  };
+  resolveAndLoadUrlRef.current = resolveAndLoadUrl;
+
+  // Receive 1-click video imports from the floating Shazam Anisong window
+  useEffect(() => {
+    const unsub = window.luminaAPI?.onShazamImportToDeck((payload) => {
+      if (payload.deckId !== deckId) return;
+      setUrlInput(payload.url);
+      void resolveAndLoadUrlRef.current(payload.url, payload.meta);
+    });
+    return () => {
+      unsub?.();
+    };
+  }, [deckId]);
+
+  const handleLoadUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let trimmed = urlInput.trim();
+
+    // Auto-read clipboard URL if the user clicks Parse without pasting first
+    if (!trimmed && navigator.clipboard?.readText) {
+      try {
+        const clip = (await navigator.clipboard.readText()).trim();
+        if (/^https?:\/\//i.test(clip)) {
+          trimmed = clip;
+          setUrlInput(clip);
+        }
+      } catch {
+        // Ignore clipboard permission errors
+      }
+    }
+
+    if (!trimmed) return;
+    await resolveAndLoadUrl(trimmed);
+  };
+
+  const handleFallbackWebCapture = async () => {
+    if (!failedUrl || !window.luminaAPI?.openWebpageCapture) return;
+    setLoadError(null);
+    setIsResolving(true);
+    try {
+      const res = await window.luminaAPI.openWebpageCapture(deckId, failedUrl);
+      await handleSelectCapture(res.sourceId, res.title);
+      setFailedUrl(null);
+      setUrlInput('');
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Failed to open webpage capture'
+      );
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  const scrubToTimeRef = useRef<(nextTime: number) => void>(() => {});
+
+  const scrubToTime = (nextTime: number) => {
+    const maxDur = Math.max(knownDurationRef.current, deck.duration);
+    const clamped = maxDur > 0 ? Math.max(0, Math.min(maxDur, nextTime)) : Math.max(0, nextTime);
+    if (deck.sourceUrl.startsWith('capture://')) {
+      setDeckTime(deckId, clamped);
+      if (seekTimerRef.current) window.clearTimeout(seekTimerRef.current);
+      seekTimerRef.current = window.setTimeout(() => {
+        void window.luminaAPI?.controlWebpageCapture(deckId, 'seek', clamped);
+      }, 160);
+      return;
+    }
+
+    const v = videoRef.current;
+    if (isServerSeekable && v) {
+      setDeckTime(deckId, clamped);
+      pendingSeekRef.current = true;
+      seekGraceUntilRef.current = Date.now() + 2500;
+      const rel = clamped - seekOffsetRef.current;
+      let inBuffer = false;
+      for (let i = 0; i < v.buffered.length; i++) {
+        if (rel >= v.buffered.start(i) && rel <= v.buffered.end(i)) {
+          inBuffer = true;
+          break;
+        }
+      }
+      if (inBuffer && rel >= 0) {
+        v.currentTime = rel;
+        pendingSeekRef.current = false;
+        return;
+      }
+
+      if (seekTimerRef.current) window.clearTimeout(seekTimerRef.current);
+      seekTimerRef.current = window.setTimeout(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        const baseUrl = deck.sourceUrl.replace(/&start=[^&]*/i, '');
+        seekOffsetRef.current = clamped;
+        seekGraceUntilRef.current = Date.now() + 2500;
+        video.src = `${baseUrl}&start=${clamped.toFixed(2)}`;
+        video.load();
+        if (deck.isPlaying) {
+          video.play().catch(() => {});
+        }
+      }, 220);
+      return;
+    }
+
+    if (v) {
+      v.currentTime = clamped;
+    }
+    setDeckTime(deckId, clamped);
+  };
+  scrubToTimeRef.current = scrubToTime;
+
+  // Bind relative MIDI jog-wheel scrubbing (e.g., Numark DJ2GO2 Touch CC 6)
+  useEffect(() => {
+    return midiManager.onScrub((targetDeck, deltaSeconds) => {
+      if (targetDeck !== deckId) return;
+      const curDeck = useVJStore.getState().decks[deckId];
+      if (!curDeck.sourceUrl || curDeck.sourceType === 'image') return;
+      scrubToTimeRef.current(curDeck.currentTime + deltaSeconds);
+    });
+  }, [deckId]);
+
+  const handleScrub = (e: React.ChangeEvent<HTMLInputElement>) => {
+    scrubToTime(Number(e.target.value));
+  };
+
+  const handleSelectCapture = async (sourceId: string, label: string) => {
+    setLoadError(null);
+    if (sourceId.startsWith('offscreen:')) {
+      attachmentRef.current?.destroy();
+      videoRegistry.ensureOffscreenListener();
+      setDeckSource(deckId, 'stream', label, `capture://${sourceId}`);
+      return;
+    }
+
+    const video = videoRef.current;
+    if (!video) return;
+
+    try {
+      attachmentRef.current?.destroy();
+      const stream = await acquireDesktopCaptureStream(sourceId);
+      video.srcObject = stream;
+      await video.play();
+      setDeckSource(deckId, 'stream', label, `capture://${sourceId}`);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Failed to capture window stream'
+      );
+    }
+  };
+
+  const handleEject = () => {
+    resolveSeqRef.current++;
+    setLoadError(null);
+    originalOnlineUrlRef.current = null;
+    recoveryAttemptRef.current = 0;
+    recoveryInFlightRef.current = false;
+    clearStallTimer();
+    seekOffsetRef.current = 0;
+    knownDurationRef.current = 0;
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    if (deck.sourceUrl.startsWith('capture://')) {
+      videoRegistry.clearOffscreenFrame(deckId);
+      void window.luminaAPI?.closeWebpageCapture(deckId);
+    }
+    clearDeck(deckId);
+  };
+
+  return (
+    <section
+      className={`${
+        hidden
+          ? 'fixed -left-[9999px] top-0 w-[240px] h-[135px] opacity-0 pointer-events-none flex'
+          : 'flex'
+      } flex-col bg-studio-panel border border-studio-border rounded-lg overflow-hidden min-h-0`}
+    >
+      {/* Deck Header */}
+      <div className="h-8 px-2.5 bg-studio-surface border-b border-studio-border flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <span
+            className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border whitespace-nowrap shrink-0 ${accent.badge}`}
+          >
+            {t('deck.title', { id: deckId })}
+          </span>
+          <span className="text-xs text-slate-300 truncate font-mono min-w-0">
+            {deck.sourceLabel || '—'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {deck.sourceUrl.startsWith('capture://') && !isOffscreen && (
+            <button
+              type="button"
+              onClick={() => void window.luminaAPI?.focusWebpageCapture(deckId)}
+              className="p-0.5 rounded hover:bg-studio-hover text-slate-400 hover:text-neon-cyan transition-colors"
+              title="Show Capture Window"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {deck.sourceUrl && (
+            <button
+              type="button"
+              onClick={handleEject}
+              className="p-0.5 rounded hover:bg-studio-hover text-slate-400 hover:text-red-400 transition-colors"
+              title="Eject / Free VRAM"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <span
+            className={`w-2 h-2 rounded-full ${
+              isIdleThrottled
+                ? 'bg-slate-600'
+                : deck.isPlaying && deck.opacity > 0
+                ? accent.dot
+                : 'bg-slate-500'
+            }`}
+          />
+          <span className="text-[10px] font-mono uppercase text-slate-400 whitespace-nowrap shrink-0">
+            {isIdleThrottled
+              ? t('deck.idleThrottled')
+              : deck.isPlaying && deck.opacity > 0
+              ? t('deck.live')
+              : t('deck.standby')}
+          </span>
+        </div>
+      </div>
+
+      {/* Video Monitor / Drop Zone */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        className={`relative flex-1 min-h-[120px] bg-black flex items-center justify-center overflow-hidden border-b border-studio-border transition-colors ${
+          isDragging ? `ring-2 ring-inset ${accent.ring} bg-studio-surface/60` : ''
+        }`}
+      >
+        <video
+          ref={videoRef}
+          crossOrigin="anonymous"
+          playsInline
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget;
+            const reportedDur =
+              Number.isFinite(v.duration) && v.duration > 0
+                ? seekOffsetRef.current + v.duration
+                : 0;
+            const bestDur = Math.max(knownDurationRef.current, reportedDur, deck.duration);
+            if (!isScrubbingRef.current && !pendingSeekRef.current && bestDur > 0) {
+              setDeckTime(deckId, seekOffsetRef.current + v.currentTime, bestDur);
+            }
+            if (deck.isPlaying) {
+              audioEngine.attachDeckVideo(deckId, v);
+              void audioEngine.resume();
+              v.play().catch(() => {});
+            }
+          }}
+          onLoadedData={(e) => {
+            clearStallTimer();
+            const v = e.currentTarget;
+            if (deck.isPlaying && v.paused) {
+              audioEngine.attachDeckVideo(deckId, v);
+              void audioEngine.resume();
+              v.play().catch(() => {});
+            }
+          }}
+          onCanPlay={(e) => {
+            clearStallTimer();
+            const v = e.currentTarget;
+            if (deck.isPlaying && v.paused) {
+              audioEngine.attachDeckVideo(deckId, v);
+              void audioEngine.resume();
+              v.play().catch(() => {});
+            }
+          }}
+          onPlaying={() => {
+            clearStallTimer();
+            setLoadError(null);
+            recoveryAttemptRef.current = 0;
+          }}
+          onWaiting={() => {
+            scheduleStallRecovery();
+          }}
+          onStalled={() => {
+            scheduleStallRecovery();
+          }}
+          onTimeUpdate={(e) => {
+            if (deck.sourceUrl.startsWith('capture://')) return;
+            clearStallTimer();
+            if (isScrubbingRef.current) return;
+            const v = e.currentTarget;
+            // Hold slider at target time while server-side FFmpeg seek is connecting
+            if (pendingSeekRef.current) {
+              if (v.currentTime > 0.25 && Date.now() > seekGraceUntilRef.current - 2200) {
+                pendingSeekRef.current = false;
+              } else if (Date.now() < seekGraceUntilRef.current) {
+                return;
+              } else {
+                pendingSeekRef.current = false;
+              }
+            }
+            const reportedDur =
+              Number.isFinite(v.duration) && v.duration > 0
+                ? seekOffsetRef.current + v.duration
+                : 0;
+            const bestDur = Math.max(knownDurationRef.current, reportedDur, deck.duration);
+            setDeckTime(deckId, seekOffsetRef.current + v.currentTime, bestDur);
+          }}
+          onEnded={(e) => {
+            if (isServerSeekable && deck.isLooping && seekOffsetRef.current > 0) {
+              const video = e.currentTarget;
+              const baseUrl = deck.sourceUrl.replace(/&start=[^&]*/i, '');
+              seekOffsetRef.current = 0;
+              video.src = baseUrl;
+              video.load();
+              video.play().catch(() => {});
+            }
+          }}
+          onError={(e) => {
+            const v = e.currentTarget;
+            if (
+              !deck.sourceUrl ||
+              isImage ||
+              deck.sourceUrl.startsWith('capture://') ||
+              !v.error ||
+              !v.currentSrc
+            ) {
+              return;
+            }
+            void triggerSilentRecovery();
+          }}
+          className={`w-full h-full object-contain ${
+            deck.sourceUrl && !isOffscreen && !isImage ? 'block' : 'hidden'
+          }`}
+        />
+
+        {isImage && deck.sourceUrl && (
+          <div
+            onPointerDown={(e) => {
+              if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              imgDragRef.current = {
+                mode: 'move',
+                startX: e.clientX,
+                startY: e.clientY,
+                origOffsetX: deck.transform.offsetX,
+                origOffsetY: deck.transform.offsetY,
+                origScale: deck.transform.scale,
+                rectW: Math.max(1, rect.width),
+                rectH: Math.max(1, rect.height),
+              };
+              setImgDragMode('move');
+            }}
+            onPointerMove={(e) => {
+              const ds = imgDragRef.current;
+              if (!ds) return;
+              e.preventDefault();
+              if (ds.mode === 'move') {
+                const nextX = Math.max(
+                  -1,
+                  Math.min(1, ds.origOffsetX + (e.clientX - ds.startX) / ds.rectW)
+                );
+                const nextY = Math.max(
+                  -1,
+                  Math.min(1, ds.origOffsetY + (e.clientY - ds.startY) / ds.rectH)
+                );
+                setDeckTransform(deckId, {
+                  offsetX: Math.round(nextX * 1000) / 1000,
+                  offsetY: Math.round(nextY * 1000) / 1000,
+                });
+              } else {
+                const delta =
+                  (e.clientX - ds.startX) * 0.008 + (e.clientY - ds.startY) * 0.005;
+                const nextScale = Math.max(0.1, Math.min(3, ds.origScale + delta));
+                setDeckTransform(deckId, {
+                  scale: Math.round(nextScale * 100) / 100,
+                });
+              }
+            }}
+            onPointerUp={(e) => {
+              if (!imgDragRef.current) return;
+              imgDragRef.current = null;
+              setImgDragMode(null);
+              try {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              } catch {
+                // Ignore
+              }
+            }}
+            onPointerCancel={() => {
+              imgDragRef.current = null;
+              setImgDragMode(null);
+            }}
+            onWheel={(e) => {
+              const delta = e.deltaY < 0 ? 0.08 : -0.08;
+              const nextScale = Math.max(
+                0.1,
+                Math.min(3, deck.transform.scale + delta)
+              );
+              setDeckTransform(deckId, {
+                scale: Math.round(nextScale * 100) / 100,
+              });
+            }}
+            onDoubleClick={() => resetDeckGeometry(deckId)}
+            title={t('deck.imageDragHint')}
+            style={{
+              backgroundImage:
+                'repeating-conic-gradient(#1f2937 0% 25%, #111827 0% 50%)',
+              backgroundSize: '14px 14px',
+            }}
+            className={`group relative w-full h-full flex items-center justify-center overflow-hidden select-none ${
+              imgDragMode === 'move' ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
+          >
+            <img
+              ref={imgRef}
+              src={deck.sourceUrl}
+              alt={deck.sourceLabel}
+              crossOrigin="anonymous"
+              draggable={false}
+              style={{
+                transform: `translate(${deck.transform.offsetX * 100}%, ${
+                  deck.transform.offsetY * 100
+                }%) rotate(${deck.transform.rotation}deg) scale(${deck.transform.scale})`,
+                clipPath: `inset(${deck.crop.top * 100}% ${deck.crop.right * 100}% ${
+                  deck.crop.bottom * 100
+                }% ${deck.crop.left * 100}%)`,
+              }}
+              className="max-w-full max-h-full object-contain block pointer-events-none"
+            />
+
+            {/* Hover Controls: PNG Alpha badge, Scale +/-, Reset, Corner Resize Grip */}
+            <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-[9px] font-mono text-slate-200 opacity-80 group-hover:opacity-100 transition-opacity">
+              <span className="text-neon-cyan font-bold">IMG</span>
+              <span>{deck.transform.scale.toFixed(2)}x</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDeckTransform(deckId, {
+                    scale: Math.max(0.1, Math.round((deck.transform.scale - 0.1) * 100) / 100),
+                  });
+                }}
+                className="px-1 rounded hover:bg-white/20"
+                title="-"
+              >
+                -
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDeckTransform(deckId, {
+                    scale: Math.min(3, Math.round((deck.transform.scale + 0.1) * 100) / 100),
+                  });
+                }}
+                className="px-1 rounded hover:bg-white/20"
+                title="+"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  resetDeckGeometry(deckId);
+                }}
+                className="p-0.5 rounded hover:bg-white/20 text-slate-300"
+                title={t('deck.resetGeometry')}
+              >
+                <RotateCcw className="w-2.5 h-2.5" />
+              </button>
+            </div>
+
+            <div
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                const parent = e.currentTarget.parentElement;
+                const rect = parent?.getBoundingClientRect();
+                if (!parent || !rect) return;
+                e.preventDefault();
+                e.stopPropagation();
+                parent.setPointerCapture(e.pointerId);
+                imgDragRef.current = {
+                  mode: 'scale',
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  origOffsetX: deck.transform.offsetX,
+                  origOffsetY: deck.transform.offsetY,
+                  origScale: deck.transform.scale,
+                  rectW: Math.max(1, rect.width),
+                  rectH: Math.max(1, rect.height),
+                };
+                setImgDragMode('scale');
+              }}
+              className="absolute bottom-1 right-1 w-4 h-4 cursor-nwse-resize flex items-end justify-end p-0.5 opacity-60 group-hover:opacity-100"
+              title={t('deck.imageScaleHandle')}
+            >
+              <span className="w-2.5 h-2.5 border-r-2 border-b-2 border-cyan-300 rounded-br-[2px]" />
+            </div>
+          </div>
+        )}
+
+        {isOffscreen && (
+          <canvas
+            ref={offscreenCanvasRef}
+            width={320}
+            height={180}
+            className="w-full h-full object-contain block"
+          />
+        )}
+
+        {isResolving && (
+          <div className="absolute inset-0 bg-black/75 flex flex-col items-center justify-center gap-2 z-10">
+            <Loader2 className="w-6 h-6 text-neon-cyan animate-spin" />
+            <span className="text-xs font-mono text-neon-cyan">
+              {t('deck.resolving')}
+            </span>
+          </div>
+        )}
+
+        {!deck.sourceUrl && !isResolving && (
+          <div className="flex flex-col items-center justify-center gap-2 text-center px-4">
+            <Upload className="w-6 h-6 text-slate-500" />
+            <p className="text-xs text-slate-400">{t('deck.emptyDrop')}</p>
+          </div>
+        )}
+
+        {loadError && (
+          <div className="absolute bottom-1.5 left-1.5 right-1.5 px-2 py-1 rounded bg-red-950/90 border border-red-500/60 text-[10px] text-red-200 flex items-center justify-between gap-2 z-20">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+              <span className="truncate" title={loadError}>
+                {loadError}
+              </span>
+            </div>
+            {failedUrl && (
+              <button
+                type="button"
+                onClick={() => void handleFallbackWebCapture()}
+                className="px-2 py-0.5 rounded bg-neon-magenta/25 hover:bg-neon-magenta/40 border border-neon-magenta text-neon-magenta font-medium shrink-0"
+              >
+                {t('capture.startWebpage')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Badges: Remux / Opacity */}
+        <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+          {deck.needsRemux && (
+            <span className="px-1.5 py-0.5 rounded bg-neon-amber/20 border border-neon-amber/50 text-[10px] font-mono text-neon-amber">
+              {t('deck.remuxBadge')}
+            </span>
+          )}
+          <span className="px-1.5 py-0.5 rounded bg-black/70 border border-white/10 text-[10px] font-mono text-slate-200">
+            α {Math.round(deck.opacity * 100)}%
+          </span>
+        </div>
+      </div>
+
+      {/* Source Input Bar (Local + URL) */}
+      <form
+        onSubmit={handleLoadUrl}
+        className="px-2 py-1.5 bg-studio-bg/60 border-b border-studio-border flex items-center gap-1.5 shrink-0"
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="video/*,image/*,.mkv,.avi,.mov,.flv"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+        <button
+          type="button"
+          onClick={() => void handleOpenLocalClick()}
+          className="flex items-center gap-1 px-2 py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[11px] text-slate-200 whitespace-nowrap shrink-0"
+        >
+          <FolderOpen className="w-3 h-3 text-neon-cyan shrink-0" />
+          <span>{t('deck.openFile')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowCaptureModal(true)}
+          className="flex items-center gap-1 px-2 py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[11px] text-neon-magenta whitespace-nowrap shrink-0"
+          title={t('capture.button')}
+        >
+          <ScreenShare className="w-3 h-3 shrink-0" />
+          <span>{t('capture.button')}</span>
+        </button>
+
+        <div className="relative flex-1 min-w-0">
+          <Link2 className="w-3 h-3 text-slate-500 absolute left-2 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            placeholder={t('deck.urlPlaceholder')}
+            className="w-full pl-6 pr-2 py-1 rounded bg-studio-bg border border-studio-border text-[11px] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-neon-cyan/60"
+          />
+        </div>
+
+        <button
+          type="submit"
+          className="px-2 py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[11px] font-medium text-neon-cyan whitespace-nowrap shrink-0"
+        >
+          {t('deck.loadUrl')}
+        </button>
+      </form>
+
+      {/* Transport & Scrubbing Timeline */}
+      <div className="px-2.5 py-2 space-y-2 bg-studio-panel shrink-0">
+        {/* Scrubbing Bar */}
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-mono text-slate-400 w-12 shrink-0">
+            {formatTimecode(deck.currentTime)}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={deck.duration || 100}
+            step={0.1}
+            value={deck.currentTime}
+            onPointerDown={() => {
+              isScrubbingRef.current = true;
+            }}
+            onPointerUp={() => {
+              isScrubbingRef.current = false;
+            }}
+            onChange={handleScrub}
+            disabled={!deck.duration}
+            className="vj-fader flex-1 disabled:opacity-40"
+          />
+          <span className="text-[10px] font-mono text-slate-500 w-12 text-right shrink-0">
+            {formatTimecode(deck.duration)}
+          </span>
+        </div>
+
+        {/* Transport Controls Row */}
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1">
+            <MidiLearnable target={`deck.${deckId}.play`} preferredMode="toggle">
+              <button
+                type="button"
+                onClick={() => toggleDeckPlay(deckId)}
+                className={`p-1.5 rounded border transition-colors ${
+                  deck.isPlaying
+                    ? 'bg-neon-emerald/20 border-neon-emerald/50 text-neon-emerald'
+                    : 'bg-studio-surface border-studio-border text-slate-200 hover:bg-studio-hover'
+                }`}
+                title={deck.isPlaying ? t('deck.pause') : t('deck.play')}
+              >
+                {deck.isPlaying ? (
+                  <Pause className="w-3.5 h-3.5" />
+                ) : (
+                  <Play className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </MidiLearnable>
+
+            <MidiLearnable target={`deck.${deckId}.loop`} preferredMode="toggle">
+              <button
+                type="button"
+                onClick={() => toggleDeckLoop(deckId)}
+                className={`p-1.5 rounded border transition-colors ${
+                  deck.isLooping
+                    ? 'bg-neon-cyan/20 border-neon-cyan/50 text-neon-cyan'
+                    : 'bg-studio-surface border-studio-border text-slate-400 hover:text-slate-200'
+                }`}
+                title={t('deck.loop')}
+              >
+                <Repeat className="w-3.5 h-3.5" />
+              </button>
+            </MidiLearnable>
+
+            {/* Playback Rate */}
+            <select
+              value={deck.playbackRate}
+              onChange={(e) => setDeckPlaybackRate(deckId, Number(e.target.value))}
+              className="h-7 px-1.5 rounded bg-studio-surface border border-studio-border text-[11px] font-mono text-slate-200 focus:outline-none focus:border-neon-cyan/60"
+              title={t('deck.speed')}
+            >
+              {PLAYBACK_RATES.map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate.toFixed(2).replace(/\.00$/, '.0')}x
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Blend Mode */}
+          <div className="flex items-center gap-1.5">
+            <select
+              value={deck.blendMode}
+              onChange={(e) =>
+                setDeckBlendMode(deckId, e.target.value as BlendMode)
+              }
+              className="h-7 px-1.5 rounded bg-studio-surface border border-studio-border text-[11px] text-slate-200 focus:outline-none focus:border-neon-cyan/60"
+              title={t('deck.blendMode')}
+            >
+              {BLEND_MODES.map((mode) => (
+                <option key={mode} value={mode}>
+                  {t(`blend.${mode}`)}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setShowGeometry((v) => !v)}
+              className={`h-7 px-2 rounded border text-[11px] flex items-center gap-1 transition-colors ${
+                showGeometry
+                  ? 'bg-neon-cyan/20 border-neon-cyan/60 text-neon-cyan'
+                  : 'bg-studio-surface border-studio-border text-slate-300 hover:border-neon-cyan/50 hover:text-neon-cyan'
+              }`}
+              title={t('deck.cropTransform')}
+            >
+              <Crop className="w-3 h-3" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowFxEq((v) => !v)}
+              className={`h-7 px-2 rounded border text-[11px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
+                showFxEq
+                  ? 'bg-neon-violet/20 border-neon-violet text-neon-violet'
+                  : 'bg-studio-surface border-studio-border text-slate-300 hover:border-neon-violet/50 hover:text-neon-violet'
+              }`}
+              title={t('deck.fx')}
+            >
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span>{t('deck.fx')}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Opacity & Audio Cue Row */}
+        <div className="grid grid-cols-12 items-center gap-2 pt-1 border-t border-studio-border/60">
+          {/* Opacity Fader */}
+          <MidiLearnable
+            target={`deck.${deckId}.opacity`}
+            preferredMode="absolute"
+            className="col-span-6"
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] text-slate-400 shrink-0">
+                {t('deck.opacity')}
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={deck.opacity}
+                onChange={(e) => setDeckOpacity(deckId, Number(e.target.value))}
+                className="vj-fader flex-1"
+              />
+            </div>
+          </MidiLearnable>
+
+          {/* Audio Gain + Mute + CUE */}
+          <div className="col-span-6 flex items-center gap-1.5 justify-end">
+            <MidiLearnable target={`deck.${deckId}.mute`} preferredMode="toggle">
+              <button
+                type="button"
+                onClick={() => toggleDeckMute(deckId)}
+                className={`p-1 rounded border ${
+                  deck.audio.muted
+                    ? 'bg-red-500/20 border-red-500/50 text-red-400'
+                    : 'bg-studio-surface border-studio-border text-slate-300'
+                }`}
+                title={t('deck.mute')}
+              >
+                {deck.audio.muted ? (
+                  <VolumeX className="w-3 h-3" />
+                ) : (
+                  <Volume2 className="w-3 h-3" />
+                )}
+              </button>
+            </MidiLearnable>
+
+            <MidiLearnable target={`deck.${deckId}.gain`} preferredMode="absolute">
+              <input
+                type="range"
+                min={0}
+                max={1.25}
+                step={0.01}
+                value={deck.audio.gain}
+                onChange={(e) => setDeckGain(deckId, Number(e.target.value))}
+                className="vj-fader w-14"
+                title={t('deck.volume')}
+              />
+            </MidiLearnable>
+
+            <MidiLearnable target={`deck.${deckId}.cue`} preferredMode="toggle">
+              <button
+                type="button"
+                onClick={() => {
+                  if (videoRef.current) {
+                    audioEngine.attachDeckVideo(deckId, videoRef.current);
+                  }
+                  void audioEngine.resume();
+                  toggleDeckCue(deckId);
+                }}
+                className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono font-bold border transition-all ${
+                  deck.audio.cueEnabled
+                    ? 'bg-neon-amber/20 border-neon-amber text-neon-amber shadow-neon-amber'
+                    : 'bg-studio-surface border-studio-border text-slate-400 hover:text-slate-200'
+                }`}
+                title={t('deck.cue')}
+              >
+                <Headphones className="w-3 h-3" />
+                <span>CUE</span>
+              </button>
+            </MidiLearnable>
+          </div>
+        </div>
+
+        {/* Collapsible Transform & Crop Drawer */}
+        {showGeometry && (
+          <div className="pt-2 border-t border-studio-border/80 space-y-2 text-[10px]">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-neon-cyan">
+                {t('deck.cropTransform')}
+              </span>
+              <button
+                type="button"
+                onClick={() => resetDeckGeometry(deckId)}
+                className="flex items-center gap-1 text-slate-400 hover:text-slate-200"
+              >
+                <RotateCcw className="w-2.5 h-2.5" />
+                <span>{t('deck.resetGeometry')}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+              <MidiLearnable target={`deck.${deckId}.scale`} preferredMode="absolute">
+                <label className="flex items-center gap-1.5">
+                  <span className="text-slate-400 w-10 shrink-0">{t('deck.scale')}</span>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={3}
+                    step={0.01}
+                    value={deck.transform.scale}
+                    onChange={(e) =>
+                      setDeckTransform(deckId, { scale: Number(e.target.value) })
+                    }
+                    className="vj-fader flex-1"
+                  />
+                  <span className="font-mono text-slate-300 w-8 text-right">
+                    {deck.transform.scale.toFixed(1)}x
+                  </span>
+                </label>
+              </MidiLearnable>
+
+              <MidiLearnable target={`deck.${deckId}.rotation`} preferredMode="absolute">
+                <label className="flex items-center gap-1.5">
+                  <span className="text-slate-400 w-10 shrink-0">{t('deck.rotation')}</span>
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={1}
+                    value={deck.transform.rotation}
+                    onChange={(e) =>
+                      setDeckTransform(deckId, { rotation: Number(e.target.value) })
+                    }
+                    className="vj-fader flex-1"
+                  />
+                  <span className="font-mono text-slate-300 w-8 text-right">
+                    {deck.transform.rotation}°
+                  </span>
+                </label>
+              </MidiLearnable>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-slate-400 w-10 shrink-0">{t('deck.offsetX')}</span>
+                <input
+                  type="range"
+                  min={-1}
+                  max={1}
+                  step={0.01}
+                  value={deck.transform.offsetX}
+                  onChange={(e) =>
+                    setDeckTransform(deckId, { offsetX: Number(e.target.value) })
+                  }
+                  className="vj-fader flex-1"
+                />
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-slate-400 w-10 shrink-0">{t('deck.offsetY')}</span>
+                <input
+                  type="range"
+                  min={-1}
+                  max={1}
+                  step={0.01}
+                  value={deck.transform.offsetY}
+                  onChange={(e) =>
+                    setDeckTransform(deckId, { offsetY: Number(e.target.value) })
+                  }
+                  className="vj-fader flex-1"
+                />
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-slate-400 w-10 shrink-0">{t('deck.cropLeft')}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.45}
+                  step={0.01}
+                  value={deck.crop.left}
+                  onChange={(e) =>
+                    setDeckCrop(deckId, { left: Number(e.target.value) })
+                  }
+                  className="vj-fader flex-1"
+                />
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-slate-400 w-10 shrink-0">{t('deck.cropRight')}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.45}
+                  step={0.01}
+                  value={deck.crop.right}
+                  onChange={(e) =>
+                    setDeckCrop(deckId, { right: Number(e.target.value) })
+                  }
+                  className="vj-fader flex-1"
+                />
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-slate-400 w-10 shrink-0">{t('deck.cropTop')}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.45}
+                  step={0.01}
+                  value={deck.crop.top}
+                  onChange={(e) =>
+                    setDeckCrop(deckId, { top: Number(e.target.value) })
+                  }
+                  className="vj-fader flex-1"
+                />
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-slate-400 w-10 shrink-0">{t('deck.cropBottom')}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.45}
+                  step={0.01}
+                  value={deck.crop.bottom}
+                  onChange={(e) =>
+                    setDeckCrop(deckId, { bottom: Number(e.target.value) })
+                  }
+                  className="vj-fader flex-1"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        {/* Collapsible Deck Visual FX Drawer */}
+        {showFxEq && (
+          <div className="pt-2 border-t border-studio-border/80 space-y-2.5 text-[10px]">
+            {/* Deck Visual FX */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-neon-violet">
+                  {t('deck.fx')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => resetDeckFilters(deckId)}
+                  className="flex items-center gap-1 text-slate-400 hover:text-slate-200"
+                >
+                  <RotateCcw className="w-2.5 h-2.5" />
+                  <span>{t('master.resetFx')}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                {(
+                  ['rgbSplit', 'kaleidoscope', 'sobelEdge', 'mosaic', 'strobe'] as const
+                ).map((fxKey) => (
+                  <MidiLearnable key={fxKey} target={`deck.${deckId}.fx.${fxKey}`}>
+                    <label className="flex items-center gap-1.5">
+                      <span className="text-slate-400 w-14 shrink-0 truncate">
+                        {t(`filters.${fxKey}`)}
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={deck.filters[fxKey]}
+                        onChange={(e) =>
+                          setDeckFilter(deckId, fxKey, Number(e.target.value))
+                        }
+                        className="vj-fader flex-1"
+                      />
+                    </label>
+                  </MidiLearnable>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeckFilter(deckId, 'invert', !deck.filters.invert)
+                  }
+                  className={`py-1 rounded border font-medium transition-colors ${
+                    deck.filters.invert
+                      ? 'bg-neon-magenta/20 border-neon-magenta text-neon-magenta'
+                      : 'bg-studio-surface border-studio-border text-slate-300'
+                  }`}
+                >
+                  {t('filters.invert')}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <label className="space-y-0.5">
+                  <span className="text-slate-400 block">{t('filters.hue')}</span>
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={1}
+                    value={deck.filters.hue}
+                    onChange={(e) =>
+                      setDeckFilter(deckId, 'hue', Number(e.target.value))
+                    }
+                    className="vj-fader w-full"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="text-slate-400 block">{t('filters.saturation')}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.02}
+                    value={deck.filters.saturation}
+                    onChange={(e) =>
+                      setDeckFilter(deckId, 'saturation', Number(e.target.value))
+                    }
+                    className="vj-fader w-full"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="text-slate-400 block">{t('filters.contrast')}</span>
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={2}
+                    step={0.02}
+                    value={deck.filters.contrast}
+                    onChange={(e) =>
+                      setDeckFilter(deckId, 'contrast', Number(e.target.value))
+                    }
+                    className="vj-fader w-full"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {showCaptureModal && (
+        <CaptureSourceModal
+          deckId={deckId}
+          onClose={() => setShowCaptureModal(false)}
+          onSelectSource={(sourceId, label) =>
+            void handleSelectCapture(sourceId, label)
+          }
+        />
+      )}
+    </section>
+  );
+};

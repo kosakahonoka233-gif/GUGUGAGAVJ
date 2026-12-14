@@ -1,0 +1,57 @@
+appId: studio.gugugagavj.desktop
+productName: GUGUGAGAVJ
+copyright: Copyright © 2026 GUGUGAGAVJ
+
+directories:
+  output: release
+  buildResources: build
+
+afterPack: build/afterPack.js
+npmRebuild: false
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+
+# Unpack ffmpeg-static binary so child_process.spawn can execute it directly
+asarUnpack:
+  - node_modules/ffmpeg-static/**/*
+
+# Bundle standalone yt-dlp & Shazam binaries without dev caches
+extraResources:
+  - from: bin
+    to: bin
+    filter:
+      - '**/*'
+      - '!**/__pycache__/**'
+      - '!**/*.pyc'
+      - '!**/*.spec'
+
+win:
+  icon: build/icon.ico
+  signAndEditExecutable: false
+  target:
+    - target: dir
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+
+mac:
+  category: public.app-category.video
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+
+linux:
+  category: AudioVideo
+  target:
+    - target: AppImage
+      arch:
+        - x64

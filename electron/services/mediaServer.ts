@@ -1,0 +1,642 @@
+import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+
+export interface ProxyEntry {
+  targetUrl: string;
+  headers: Record<string, string>;
+}
+
+export interface LocalEntry {
+  filePath: string;
+  needsRemux: boolean;
+}
+
+export interface MuxEntry {
+  videoUrl: string;
+  audioUrl: string;
+  headers: Record<string, string>;
+  cachePath?: string;
+  cacheReady: boolean;
+  cacheProc?: ChildProcessWithoutNullStreams | null;
+}
+
+const NATIVE_EXTS = new Set([
+  '.mp4',
+  '.webm',
+  '.m4v',
+  '.ogg',
+  '.ogv',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.gif',
+  '.bmp',
+  '.svg',
+]);
+
+const MIME_MAP: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.ogg': 'video/ogg',
+  '.ogv': 'video/ogg',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+  '.svg': 'image/svg+xml',
+};
+
+function resolveFfmpegPath(): string {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const rawPath = require('ffmpeg-static') as string | null;
+    if (rawPath) {
+      const unpacked = rawPath.replace('app.asar', 'app.asar.unpacked');
+      if (fs.existsSync(unpacked)) return unpacked;
+      if (fs.existsSync(rawPath)) return rawPath;
+    }
+  } catch {
+    // Fallback to system PATH ffmpeg
+  }
+  return 'ffmpeg';
+}
+
+export class LocalMediaServer {
+  private server: http.Server | null = null;
+  private port = 0;
+  private proxyTokens = new Map<string, ProxyEntry>();
+  private localTokens = new Map<string, LocalEntry>();
+  private muxTokens = new Map<string, MuxEntry>();
+  private activeFfmpeg = new Set<ChildProcessWithoutNullStreams>();
+  private cacheDir = path.join(os.tmpdir(), 'gugugaga-vj-cache');
+  private cachedFilesOrder: string[] = [];
+
+  private static readonly MAX_CACHE_FILES = 8;
+
+  private ensureCacheDir(): void {
+    try {
+      fs.mkdirSync(this.cacheDir, { recursive: true });
+    } catch {
+      // Ignore dir creation race
+    }
+  }
+
+  private pruneDiskCache(): void {
+    while (this.cachedFilesOrder.length > LocalMediaServer.MAX_CACHE_FILES) {
+      const oldFile = this.cachedFilesOrder.shift();
+      if (oldFile && fs.existsSync(oldFile)) {
+        try {
+          fs.unlinkSync(oldFile);
+        } catch {
+          // Ignore file-in-use cleanup error
+        }
+      }
+    }
+  }
+
+  async start(): Promise<number> {
+    if (this.server && this.port > 0) return this.port;
+
+    return new Promise((resolve, reject) => {
+      const server = http.createServer((req, res) => {
+        this.handleRequest(req, res);
+      });
+
+      server.on('error', reject);
+      server.listen(0, '127.0.0.1', () => {
+        const addr = server.address();
+        if (addr && typeof addr === 'object') {
+          this.port = addr.port;
+          this.server = server;
+          resolve(this.port);
+        } else {
+          reject(new Error('Failed to bind local media server'));
+        }
+      });
+    });
+  }
+
+  private static readonly MAX_TOKENS = 32;
+
+  private pruneMap<T>(map: Map<string, T>): void {
+    while (map.size >= LocalMediaServer.MAX_TOKENS) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey !== undefined) map.delete(oldestKey);
+      else break;
+    }
+  }
+
+  registerProxy(targetUrl: string, headers: Record<string, string>): string {
+    this.pruneMap(this.proxyTokens);
+    const token = crypto.randomBytes(12).toString('hex');
+    this.proxyTokens.set(token, { targetUrl, headers });
+    return `http://127.0.0.1:${this.port}/proxy?id=${token}`;
+  }
+
+  registerDashMux(
+    videoUrl: string,
+    audioUrl: string,
+    headers: Record<string, string>
+  ): string {
+    this.pruneMap(this.muxTokens);
+    const token = crypto.randomBytes(12).toString('hex');
+    const entry: MuxEntry = {
+      videoUrl,
+      audioUrl,
+      headers,
+      cacheReady: false,
+      cacheProc: null,
+    };
+    this.muxTokens.set(token, entry);
+    // Start zero-transcode background SSD cache so live club playback never drops on Wi-Fi hiccups
+    this.startBackgroundDashCache(token, entry);
+    return `http://127.0.0.1:${this.port}/mux?id=${token}`;
+  }
+
+  private startBackgroundDashCache(token: string, entry: MuxEntry): void {
+    this.ensureCacheDir();
+    const ffmpegBin = resolveFfmpegPath();
+    const tmpOut = path.join(this.cacheDir, `${token}.part.mp4`);
+    const finalOut = path.join(this.cacheDir, `${token}.mp4`);
+    const headerLines = Object.entries(entry.headers)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join('\r\n');
+    const headerArg = headerLines ? `${headerLines}\r\n` : '';
+
+    const args: string[] = ['-y', '-loglevel', 'error', '-fflags', '+genpts'];
+    args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
+    if (headerArg) args.push('-headers', headerArg);
+    args.push('-i', entry.videoUrl);
+
+    args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
+    if (headerArg) args.push('-headers', headerArg);
+    args.push('-i', entry.audioUrl);
+
+    args.push(
+      '-map',
+      '0:v:0',
+      '-map',
+      '1:a:0',
+      '-c:v',
+      'copy',
+      '-c:a',
+      'copy',
+      '-movflags',
+      '+faststart',
+      '-f',
+      'mp4',
+      tmpOut
+    );
+
+    const proc = spawn(ffmpegBin, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    if (proc.pid) {
+      try {
+        os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {
+        // Ignore priority error
+      }
+    }
+    entry.cacheProc = proc;
+    this.activeFfmpeg.add(proc);
+
+    proc.on('close', (code) => {
+      this.activeFfmpeg.delete(proc);
+      entry.cacheProc = null;
+      if (code === 0 && fs.existsSync(tmpOut) && fs.statSync(tmpOut).size > 32768) {
+        try {
+          fs.renameSync(tmpOut, finalOut);
+          entry.cachePath = finalOut;
+          entry.cacheReady = true;
+          this.cachedFilesOrder.push(finalOut);
+          this.pruneDiskCache();
+        } catch {
+          // Ignore rename race
+        }
+      } else {
+        try {
+          if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);
+        } catch {
+          // Ignore cleanup
+        }
+      }
+    });
+
+    proc.on('error', () => {
+      this.activeFfmpeg.delete(proc);
+      entry.cacheProc = null;
+    });
+  }
+
+  registerLocalFile(filePath: string): { url: string; needsRemux: boolean } {
+    this.pruneMap(this.localTokens);
+    const ext = path.extname(filePath).toLowerCase();
+    const needsRemux = !NATIVE_EXTS.has(ext);
+    const token = crypto.randomBytes(12).toString('hex');
+    this.localTokens.set(token, { filePath, needsRemux });
+    return {
+      url: `http://127.0.0.1:${this.port}/local?id=${token}`,
+      needsRemux,
+    };
+  }
+
+  private setCorsHeaders(res: http.ServerResponse): void {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  }
+
+  private handleRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
+    this.setCorsHeaders(res);
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    const parsed = new URL(req.url ?? '/', `http://127.0.0.1:${this.port}`);
+    const token = parsed.searchParams.get('id') ?? '';
+
+    if (parsed.pathname === '/proxy') {
+      const entry = this.proxyTokens.get(token);
+      if (!entry) {
+        res.writeHead(404);
+        res.end('Stream token not found');
+        return;
+      }
+      this.serveProxiedStream(entry, req, res);
+      return;
+    }
+
+    if (parsed.pathname === '/mux') {
+      const entry = this.muxTokens.get(token);
+      if (!entry) {
+        res.writeHead(404);
+        res.end('Mux token not found');
+        return;
+      }
+      const startSec = Number(parsed.searchParams.get('start') ?? '0');
+      this.serveMuxedDash(
+        entry,
+        Number.isFinite(startSec) ? Math.max(0, startSec) : 0,
+        req,
+        res
+      );
+      return;
+    }
+
+    if (parsed.pathname === '/local') {
+      const entry = this.localTokens.get(token);
+      if (!entry || !fs.existsSync(entry.filePath)) {
+        res.writeHead(404);
+        res.end('Local file not found');
+        return;
+      }
+      const startSec = Number(parsed.searchParams.get('start') ?? '0');
+      if (entry.needsRemux) {
+        this.serveRemuxedFile(entry.filePath, Number.isFinite(startSec) ? Math.max(0, startSec) : 0, req, res);
+      } else {
+        this.serveNativeFile(entry.filePath, req, res);
+      }
+      return;
+    }
+
+    res.writeHead(404);
+    res.end('Not Found');
+  }
+
+  private serveProxiedStream(
+    entry: ProxyEntry,
+    clientReq: http.IncomingMessage,
+    clientRes: http.ServerResponse,
+    redirectsLeft = 4
+  ): void {
+    const target = new URL(entry.targetUrl);
+    const transport = target.protocol === 'https:' ? https : http;
+
+    const outHeaders: Record<string, string> = {
+      ...entry.headers,
+    };
+    if (clientReq.headers.range) {
+      outHeaders['Range'] = clientReq.headers.range;
+    }
+
+    const upstream = transport.request(
+      target,
+      { method: clientReq.method ?? 'GET', headers: outHeaders },
+      (upRes) => {
+        const status = upRes.statusCode ?? 200;
+        if (
+          (status === 301 || status === 302 || status === 307 || status === 308) &&
+          upRes.headers.location &&
+          redirectsLeft > 0
+        ) {
+          upRes.resume();
+          const nextUrl = new URL(upRes.headers.location, target).toString();
+          this.serveProxiedStream(
+            { targetUrl: nextUrl, headers: entry.headers },
+            clientReq,
+            clientRes,
+            redirectsLeft - 1
+          );
+          return;
+        }
+
+        const passHeaders: Record<string, string | string[]> = {};
+        const forwardKeys = [
+          'content-type',
+          'content-length',
+          'content-range',
+          'accept-ranges',
+        ];
+        for (const k of forwardKeys) {
+          const val = upRes.headers[k];
+          if (val !== undefined) passHeaders[k] = val;
+        }
+
+        clientRes.writeHead(status, passHeaders);
+        upRes.pipe(clientRes);
+      }
+    );
+
+    upstream.on('error', (err) => {
+      if (!clientRes.headersSent) {
+        clientRes.writeHead(502);
+        clientRes.end(`Upstream proxy error: ${err.message}`);
+      }
+    });
+
+    clientReq.on('close', () => {
+      upstream.destroy();
+    });
+
+    upstream.end();
+  }
+
+  private serveNativeFile(
+    filePath: string,
+    req: http.IncomingMessage,
+    res: http.ServerResponse
+  ): void {
+    const stat = fs.statSync(filePath);
+    const totalSize = stat.size;
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_MAP[ext] ?? 'video/mp4';
+    const range = req.headers.range;
+
+    if (range) {
+      const match = /bytes=(\d*)-(\d*)/.exec(range);
+      const start = match?.[1] ? parseInt(match[1], 10) : 0;
+      const end = match?.[2] ? Math.min(parseInt(match[2], 10), totalSize - 1) : totalSize - 1;
+
+      if (start >= totalSize || end < start) {
+        res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+        res.end();
+        return;
+      }
+
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+        'Content-Type': contentType,
+      });
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+    } else {
+      res.writeHead(200, {
+        'Content-Length': totalSize,
+        'Accept-Ranges': 'bytes',
+        'Content-Type': contentType,
+      });
+      fs.createReadStream(filePath).pipe(res);
+    }
+  }
+
+  private serveRemuxedFile(
+    filePath: string,
+    startSeconds: number,
+    req: http.IncomingMessage,
+    res: http.ServerResponse
+  ): void {
+    const ffmpegBin = resolveFfmpegPath();
+    const args: string[] = [];
+
+    if (startSeconds > 0) {
+      args.push('-ss', startSeconds.toFixed(2));
+    }
+
+    // Stream-copy video into fragmented MP4 for zero-transcode hardware playback in Chromium
+    args.push(
+      '-i',
+      filePath,
+      '-map',
+      '0:v:0',
+      '-map',
+      '0:a:0?',
+      '-c:v',
+      'copy',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '160k',
+      '-movflags',
+      'frag_keyframe+empty_moov+default_base_moof',
+      '-f',
+      'mp4',
+      'pipe:1'
+    );
+
+    res.writeHead(200, {
+      'Content-Type': 'video/mp4',
+      'Cache-Control': 'no-store',
+    });
+
+    const proc = spawn(ffmpegBin, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    this.activeFfmpeg.add(proc);
+
+    proc.stdout.pipe(res);
+
+    const cleanup = () => {
+      this.activeFfmpeg.delete(proc);
+      if (!proc.killed) {
+        proc.kill('SIGTERM');
+      }
+    };
+
+    proc.on('close', cleanup);
+    proc.on('error', () => {
+      cleanup();
+      if (!res.headersSent) {
+        res.writeHead(500);
+      }
+      res.end();
+    });
+    req.on('close', cleanup);
+  }
+
+  private serveMuxedDash(
+    entry: MuxEntry,
+    startSeconds: number,
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    attempt = 0
+  ): void {
+    // Fast path: once background zero-transcode SSD cache finishes, serve directly from local disk
+    // -> 0% network drop risk, instant seek/loop, zero CDN stalls during live VJ shows!
+    if (entry.cacheReady && entry.cachePath && fs.existsSync(entry.cachePath)) {
+      if (startSeconds <= 0.01) {
+        this.serveNativeFile(entry.cachePath, req, res);
+      } else {
+        this.serveRemuxedFile(entry.cachePath, startSeconds, req, res);
+      }
+      return;
+    }
+
+    const ffmpegBin = resolveFfmpegPath();
+    const headerLines = Object.entries(entry.headers)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join('\r\n');
+    const headerArg = headerLines ? `${headerLines}\r\n` : '';
+
+    const args: string[] = ['-loglevel', 'error', '-fflags', '+genpts+discardcorrupt'];
+    args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
+    if (headerArg) args.push('-headers', headerArg);
+    if (startSeconds > 0) args.push('-ss', startSeconds.toFixed(2));
+    args.push('-i', entry.videoUrl);
+
+    args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
+    if (headerArg) args.push('-headers', headerArg);
+    if (startSeconds > 0) args.push('-ss', startSeconds.toFixed(2));
+    args.push('-i', entry.audioUrl);
+
+    // Zero-transcode H.264 DASH video + audio muxing into fragmented MP4:
+    // - At start=0: pure stream copy (-c:v copy -c:a copy) for minimal latency & CPU
+    // - On seek (start>0): aresample aligns audio PTS cleanly to 0.000 with zero A/V gap
+    args.push('-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy');
+    if (startSeconds > 0) {
+      args.push('-af', 'aresample=async=1:first_pts=0', '-c:a', 'aac', '-b:a', '160k');
+    } else {
+      args.push('-c:a', 'copy');
+    }
+    args.push(
+      '-avoid_negative_ts',
+      'make_zero',
+      '-max_interleave_delta',
+      '0',
+      '-movflags',
+      'frag_keyframe+empty_moov+default_base_moof',
+      '-f',
+      'mp4',
+      'pipe:1'
+    );
+
+    const proc = spawn(ffmpegBin, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    this.activeFfmpeg.add(proc);
+
+    let sentHeader = false;
+    let clientClosed = false;
+
+    const cleanup = () => {
+      this.activeFfmpeg.delete(proc);
+      if (!proc.killed) proc.kill('SIGTERM');
+    };
+
+    const onClientClose = () => {
+      clientClosed = true;
+      cleanup();
+    };
+    req.once('close', onClientClose);
+
+    // Hold HTTP 200 until FFmpeg actually emits valid MP4 bytes;
+    // if YouTube/Bilibili CDN drops handshake with 0 bytes, auto-retry up to 2 times!
+    proc.stdout.on('data', (chunk: Buffer) => {
+      if (clientClosed) return;
+      if (!sentHeader) {
+        sentHeader = true;
+        res.writeHead(200, {
+          'Content-Type': 'video/mp4',
+          'Cache-Control': 'no-store',
+        });
+      }
+      if (!res.writableEnded) {
+        const ok = res.write(chunk);
+        if (!ok) {
+          proc.stdout.pause();
+          res.once('drain', () => {
+            if (!clientClosed && !proc.killed) proc.stdout.resume();
+          });
+        }
+      }
+    });
+
+    proc.on('close', () => {
+      this.activeFfmpeg.delete(proc);
+      req.removeListener('close', onClientClose);
+      if (clientClosed) return;
+
+      if (!sentHeader && attempt < 2) {
+        setTimeout(() => {
+          if (!clientClosed && !res.writableEnded) {
+            this.serveMuxedDash(entry, startSeconds, req, res, attempt + 1);
+          }
+        }, 350);
+        return;
+      }
+
+      if (!sentHeader && !res.headersSent) {
+        res.writeHead(502);
+      }
+      if (!res.writableEnded) {
+        res.end();
+      }
+    });
+
+    proc.on('error', () => {
+      cleanup();
+      req.removeListener('close', onClientClose);
+      if (!clientClosed && !res.headersSent) {
+        res.writeHead(500);
+      }
+      if (!clientClosed && !res.writableEnded) {
+        res.end();
+      }
+    });
+  }
+
+  stop(): void {
+    for (const proc of this.activeFfmpeg) {
+      if (!proc.killed) proc.kill('SIGTERM');
+    }
+    this.activeFfmpeg.clear();
+    try {
+      if (fs.existsSync(this.cacheDir)) {
+        fs.rmSync(this.cacheDir, { recursive: true, force: true });
+      }
+    } catch {
+      // Ignore cache cleanup error on shutdown
+    }
+    this.server?.close();
+    this.server = null;
+    this.port = 0;
+  }
+}

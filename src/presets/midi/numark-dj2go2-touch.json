@@ -1,0 +1,24 @@
+{
+  "id": "numark-dj2go2-touch",
+  "name": "Numark DJ2GO2 Touch",
+  "matchRegex": "dj2go2",
+  "description": "Crossfader, Deck A/B Opacity, Jog Wheel fine video scrubbing (relative 1/127), and 8 Momentary VJ FX pads",
+  "mappings": [
+    { "channel": 15, "type": "cc", "number": 8, "target": "master.crossfader", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 9, "target": "deck.A.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 2, "type": "cc", "number": 9, "target": "deck.B.opacity", "mode": "absolute", "ledFeedback": false },
+
+    { "channel": 1, "type": "cc", "number": 6, "target": "deck.A.scrub", "mode": "relative", "stepSeconds": 0.4, "ledFeedback": false },
+    { "channel": 2, "type": "cc", "number": 6, "target": "deck.B.scrub", "mode": "relative", "stepSeconds": 0.4, "ledFeedback": false },
+
+    { "channel": 5, "type": "note", "number": 0, "target": "master.fx.strobe", "mode": "momentary", "momentaryValue": 0.85, "ledFeedback": true },
+    { "channel": 5, "type": "note", "number": 1, "target": "master.fx.rgbSplit", "mode": "momentary", "momentaryValue": 0.85, "ledFeedback": true },
+    { "channel": 5, "type": "note", "number": 2, "target": "master.fx.invert", "mode": "momentary", "ledFeedback": true },
+    { "channel": 5, "type": "note", "number": 3, "target": "master.fx.sobelEdge", "mode": "momentary", "momentaryValue": 0.9, "ledFeedback": true },
+
+    { "channel": 6, "type": "note", "number": 0, "target": "master.fx.kaleidoscope", "mode": "momentary", "momentaryValue": 0.75, "ledFeedback": true },
+    { "channel": 6, "type": "note", "number": 1, "target": "master.fx.mosaic", "mode": "momentary", "momentaryValue": 0.7, "ledFeedback": true },
+    { "channel": 6, "type": "note", "number": 2, "target": "master.blackout", "mode": "momentary", "ledFeedback": true },
+    { "channel": 6, "type": "note", "number": 3, "target": "master.fx.hue", "mode": "momentary", "momentaryValue": 0.85, "ledFeedback": true }
+  ]
+}

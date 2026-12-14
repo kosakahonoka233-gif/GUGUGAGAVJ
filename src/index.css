@@ -1,0 +1,190 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+   Neumorphism (Soft UI) Theme Tokens — Light (default) & Dark (.dark)
+   ============================================================================ */
+:root {
+  --studio-bg: 228 233 242;       /* #e4e9f2 */
+  --studio-panel: 232 237 245;    /* #e8edf5 */
+  --studio-surface: 224 230 240;  /* #e0e6f0 */
+  --studio-border: 205 214 228;   /* #cdd6e4 */
+  --studio-hover: 218 225 237;    /* #dae1ed */
+
+  --neon-cyan: 0 145 178;         /* #0091b2 */
+  --neon-magenta: 217 27 116;     /* #d91b74 */
+  --neon-amber: 217 119 6;        /* #d97706 */
+  --neon-emerald: 5 150 105;      /* #059669 */
+  --neon-violet: 124 58 237;      /* #7c3aed */
+
+  --neu-panel: 6px 6px 14px rgba(174, 186, 206, 0.72), -6px -6px 14px rgba(255, 255, 255, 0.92);
+  --neu-btn: 3px 3px 7px rgba(174, 186, 206, 0.72), -3px -3px 7px rgba(255, 255, 255, 0.92);
+  --neu-inset: inset 3px 3px 6px rgba(174, 186, 206, 0.75), inset -3px -3px 6px rgba(255, 255, 255, 0.92);
+  --neu-track: inset 2px 2px 4px rgba(170, 182, 202, 0.8), inset -2px -2px 4px rgba(255, 255, 255, 0.9);
+  --neu-thumb-bg: #f1f5f9;
+  --neu-thumb-shadow: 2px 2px 5px rgba(150, 165, 190, 0.85), -2px -2px 5px rgba(255, 255, 255, 0.95);
+  --text-primary: #1e293b;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+}
+
+.dark {
+  --studio-bg: 24 28 36;          /* #181c24 */
+  --studio-panel: 28 33 43;       /* #1c212b */
+  --studio-surface: 33 39 51;     /* #212733 */
+  --studio-border: 44 52 68;      /* #2c3444 */
+  --studio-hover: 40 47 61;       /* #282f3d */
+
+  --neon-cyan: 0 229 255;         /* #00e5ff */
+  --neon-magenta: 255 46 147;     /* #ff2e93 */
+  --neon-amber: 255 179 0;        /* #ffb300 */
+  --neon-emerald: 0 230 118;      /* #00e676 */
+  --neon-violet: 168 85 247;      /* #a855f7 */
+
+  --neu-panel: 7px 7px 16px rgba(10, 12, 17, 0.82), -5px -5px 13px rgba(46, 54, 70, 0.42);
+  --neu-btn: 4px 4px 8px rgba(10, 12, 17, 0.78), -3px -3px 7px rgba(48, 57, 74, 0.42);
+  --neu-inset: inset 3px 3px 7px rgba(10, 12, 17, 0.85), inset -3px -3px 6px rgba(46, 54, 70, 0.38);
+  --neu-track: inset 2px 2px 5px rgba(9, 11, 15, 0.9), inset -2px -2px 4px rgba(48, 57, 74, 0.4);
+  --neu-thumb-bg: #e2e8f0;
+  --neu-thumb-shadow: 2px 2px 6px rgba(0, 0, 0, 0.75), -1px -1px 4px rgba(70, 82, 105, 0.5);
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: rgb(var(--studio-bg));
+    color: var(--text-primary);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
+
+/* Automatic Neumorphic Depth on Panels, Buttons, Inputs & Selects */
+header.bg-studio-panel,
+section.bg-studio-panel,
+div.bg-studio-panel {
+  box-shadow: var(--neu-panel);
+  border-color: rgb(var(--studio-border) / 0.55);
+}
+
+button.bg-studio-surface,
+select.bg-studio-surface {
+  box-shadow: var(--neu-btn);
+  border-color: transparent;
+}
+
+button.bg-studio-surface:active {
+  box-shadow: var(--neu-inset);
+}
+
+input[type='text'].bg-studio-bg,
+textarea.bg-studio-bg,
+select.bg-studio-bg,
+div.bg-studio-bg.rounded-md,
+div.bg-studio-bg.rounded {
+  box-shadow: var(--neu-inset);
+  border-color: transparent;
+}
+
+/* Light-Mode Typography Contrast Calibration (keeps dark utility classes crisp in Light mode) */
+html:not(.dark) .text-white {
+  color: #0f172a !important;
+}
+html:not(.dark) .text-slate-100 {
+  color: #1e293b !important;
+}
+html:not(.dark) .text-slate-200 {
+  color: #334155 !important;
+}
+html:not(.dark) .text-slate-300 {
+  color: #475569 !important;
+}
+html:not(.dark) .text-slate-400 {
+  color: #64748b !important;
+}
+/* Keep overlays on top of black video monitors bright in both modes */
+html:not(.dark) .bg-black\/70,
+html:not(.dark) .bg-black\/75,
+html:not(.dark) .bg-black\/80 {
+  color: #e2e8f0 !important;
+}
+
+/* Tactile Neumorphic Range Faders */
+input[type='range'].vj-fader {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].vj-fader::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(var(--studio-bg));
+  box-shadow: var(--neu-track);
+}
+
+input[type='range'].vj-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 15px;
+  width: 11px;
+  border-radius: 4px;
+  background: var(--neu-thumb-bg);
+  border: 1px solid rgb(var(--studio-border));
+  margin-top: -4.5px;
+  box-shadow: var(--neu-thumb-shadow);
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+input[type='range'].vj-fader:hover::-webkit-slider-thumb {
+  background: rgb(var(--neon-cyan));
+  transform: scale(1.1);
+}
+
+input[type='range'].vj-crossfader::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--neon-cyan) / 0.35),
+    rgb(var(--studio-bg)) 50%,
+    rgb(var(--neon-magenta) / 0.35)
+  );
+  box-shadow: var(--neu-track);
+}
+
+input[type='range'].vj-crossfader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  width: 15px;
+  border-radius: 5px;
+  background: var(--neu-thumb-bg);
+  border: 1px solid rgb(var(--studio-border));
+  margin-top: -8px;
+  box-shadow: var(--neu-thumb-shadow);
+}
+
+/* Soft Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgb(var(--studio-bg));
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--studio-border));
+  border-radius: 9999px;
+}

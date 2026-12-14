@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>GUGUGAGAVJ 使用说明书</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 16mm 16mm 18mm 16mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      margin: 0;
+      padding: 0;
+      font-size: 10.2pt;
+      line-height: 1.62;
+    }
+    .header-banner {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 18px 22px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #164e63 100%);
+      color: #f8fafc;
+      margin-bottom: 18px;
+    }
+    .header-banner img {
+      width: 72px;
+      height: 72px;
+      border-radius: 16px;
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .header-title h1 {
+      margin: 0 0 4px 0;
+      font-size: 21pt;
+      letter-spacing: 0.6px;
+      color: #ffffff;
+    }
+    .header-title p {
+      margin: 0;
+      font-size: 9.8pt;
+      color: #cbd5e1;
+    }
+    .badge-row {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 8.2pt;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+    h2 {
+      font-size: 13pt;
+      color: #0f172a;
+      margin: 18px 0 10px 0;
+      padding: 5px 12px;
+      border-left: 4px solid #0284c7;
+      background: #f1f5f9;
+      border-radius: 0 8px 8px 0;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 10.6pt;
+      color: #0369a1;
+      margin: 10px 0 4px 0;
+      page-break-after: avoid;
+    }
+    p { margin: 4px 0 8px 0; }
+    ul, ol { margin: 4px 0 10px 0; padding-left: 20px; }
+    li { margin-bottom: 4px; }
+    .card {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 15px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+      break-inside: avoid;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+      break-inside: avoid;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+      break-inside: avoid;
+    }
+    .step-box {
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .step-num {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      line-height: 20px;
+      text-align: center;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #fff;
+      font-size: 8.8pt;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .layout-map {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 8px 0 12px 0;
+      break-inside: avoid;
+    }
+    .layout-top {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 8px 12px;
+      font-size: 8.8pt;
+      font-weight: 600;
+      text-align: center;
+    }
+    .layout-body {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      background: #ffffff;
+    }
+    .layout-left {
+      padding: 10px;
+      border-right: 1px dashed #cbd5e1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .layout-right {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .zone {
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 8.6pt;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+    }
+    .zone-a { border-color: #06b6d4; background: #ecfeff; }
+    .zone-b { border-color: #ec4899; background: #fdf2f8; }
+    .zone-c { border-color: #f59e0b; background: #fffbeb; }
+    .zone-d { border-color: #8b5cf6; background: #f5f3ff; }
+    .zone-pgm { border-color: #ef4444; background: #fef2f2; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 12px 0;
+      font-size: 9.2pt;
+      break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-family: Consolas, monospace;
+      font-size: 8.5pt;
+      font-weight: 700;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+    }
+    .tip {
+      border-left: 4px solid #10b981;
+      background: #ecfdf5;
+      padding: 9px 13px;
+      border-radius: 0 10px 10px 0;
+      margin: 8px 0 12px 0;
+      font-size: 9.4pt;
+      break-inside: avoid;
+    }
+    .warn {
+      border-left: 4px solid #f59e0b;
+      background: #fffbeb;
+      padding: 9px 13px;
+      border-radius: 0 10px 10px 0;
+      margin: 8px 0 12px 0;
+      font-size: 9.4pt;
+      break-inside: avoid;
+    }
+    .page-break { page-break-before: always; }
+    .footer {
+      margin-top: 18px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 8.4pt;
+      color: #64748b;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header Banner -->
+  <div class="header-banner">
+    <img src="../public/app-icon.png" alt="GUGUGAGAVJ" />
+    <div class="header-title">
+      <h1>GUGUGAGAVJ 使用说明手册</h1>
+      <p>轻量级 WebGL 2.0 四通道实时 VJ 混音台 · 支持在线直链解析 &amp; 动漫歌听歌识曲</p>
+      <div class="badge-row">
+        <span class="badge">v1.1 正式版</span>
+        <span class="badge">4-Deck GPU 零拷贝合成</span>
+        <span class="badge">Pro DJ Link 局域网直连</span>
+        <span class="badge">YouTube / Bilibili 直链</span>
+        <span class="badge">Shazam 动漫歌识曲</span>
+        <span class="badge">中 / 日 / 英三语</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. 3-Step Quick Start -->
+  <h2>一、30 秒快速上手（新手 3 步出画面）</h2>
+  <div class="grid-3">
+    <div class="step-box">
+      <p><span class="step-num">1</span><strong>导入视频 / 图片</strong></p>
+      <p style="font-size:9pt;margin:0;">直接把本地视频/GIF/图片拖进 <strong>通道 A / B</strong>，或粘贴 YouTube / B站链接后点 <span class="pill">解析</span>（留空点解析会自动读取剪贴板链接）。</p>
+    </div>
+    <div class="step-box">
+      <p><span class="step-num">2</span><strong>推子混音 &amp; 转场</strong></p>
+      <p style="font-size:9pt;margin:0;">在右侧控制台拖动 <strong>交叉推子</strong>，或先选好转场特效（淡入/划像/故障风/缩放）再点 <span class="pill">自动转场</span> 丝滑切画面。</p>
+    </div>
+    <div class="step-box">
+      <p><span class="step-num">3</span><strong>弹出大屏输出</strong></p>
+      <p style="font-size:9pt;margin:0;">点击顶部 <span class="pill">弹出大屏输出</span>，无边框全屏画面会自动投射到外接投影仪 / LED 屏，主控台保留在笔记本屏幕上。</p>
+    </div>
+  </div>
+
+  <!-- 2. Interface Layout Map -->
+  <h2>二、界面分区一览</h2>
+  <div class="layout-map">
+    <div class="layout-top">
+      顶部工具栏：2/4 通道切换 ｜ 画质档位 (1080p60 / 720p30) ｜ Pro DJ Link ｜ Shazam ｜ MIDI ｜ Cookies ｜ 音频路由 ｜ 大屏输出与输出源 ｜ 明暗主题 ｜ 中/日/英切换
+    </div>
+    <div class="layout-body">
+      <div class="layout-left">
+        <div class="zone zone-a"><strong>通道 A (Deck A)</strong><br/>2 / 4 通道视图通用</div>
+        <div class="zone zone-b"><strong>通道 B (Deck B)</strong><br/>2 / 4 通道视图通用</div>
+        <div class="zone zone-c"><strong>通道 C (Deck C)</strong><br/>仅在 4 通道模式下显示</div>
+        <div class="zone zone-d"><strong>通道 D (Deck D)</strong><br/>仅在 4 通道模式下显示</div>
+        <div style="grid-column:1/-1;font-size:8.3pt;color:#475569;background:#f1f5f9;border-radius:6px;padding:6px 9px;">
+          ※ 四个通道的操作控件完全一致（导入/进度/倍速/混合模式/裁剪/滤镜 FX/CUE）；切回 2 通道视图时 C、D 后台继续播放不中断。
+        </div>
+      </div>
+      <div class="layout-right">
+        <div class="zone zone-pgm"><strong>主输出监视器 (PGM)</strong><br/>实时预览最终大屏画面（与外接屏 1:1 对齐）<br/>右上角含 <span class="pill">磨砂卡片</span> <span class="pill">图片图层</span> <span class="pill">黑场</span></div>
+        <div class="zone"><strong>多通道输出排列预设</strong><br/>自由混音 / 左右分屏 / 上下分屏 / 四宫格 / 画中画 / 三联屏 / 四联竖屏</div>
+        <div class="zone"><strong>四通道交叉推子 &amp; 转场</strong><br/>自由指定左右两端通道 (如 B↔C)<br/>特效选择与自动转场分离</div>
+        <div class="zone"><strong>主输出滤镜 (Master FX)</strong><br/>色差 / 万花筒 / 边缘发光 / 像素化 / 频闪 / 反相 / 调色</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Importing Media & Cookies -->
+  <h2>三、素材导入、在线视频解析与 Cookies 认证</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3>1. 本地文件（视频 / 动图 / 图片）</h3>
+      <ul>
+        <li><strong>原生视频直出 &amp; 独立多图层透明 PNG 浮窗</strong>：MP4、WebM、M4V 硬件零转码直出；点击主监视器「黑场」旁的 <span class="pill">图片图层</span> 可弹出独立悬浮窗口，同时导入多张透明 PNG / GIF / 贴纸，自由调整叠层顺序、不透明度、旋转与混合模式，并在浮窗或主画面中直接拖动与缩放（1:1 实时同步至外接大屏，不占用视频通道）。</li>
+        <li><strong>自动兼容封装</strong>：MKV、AVI、MOV、FLV、TS 等格式会自动通过内置 FFmpeg 实时零转码流式封装，直接拖拽即可播放。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>2. YouTube / Bilibili 在线链接</h3>
+      <ul>
+        <li>复制任意 YouTube 或 B站视频网址，直接点通道上的 <span class="pill">解析</span> 即可自动读取剪贴板并加载 1080p H.264 画面（无需手动粘贴）。</li>
+        <li>支持精准拖拽进度条、倍速（0.5x–2.0x）和循环播放。</li>
+        <li>若遇极少数加密/直播页无法解析，可点击 <span class="pill">采集</span> 使用后台网页采集或窗口捕获。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card">
+    <h3>3. 流媒体 Cookies 设置（解决 YouTube 机器人校验 / B站高清画质）</h3>
+    <p>点击顶部 <span class="pill">Cookies</span> 按钮打开设置面板，读取成功后顶部会亮起绿色的 <strong>已读取 Cookie（YT ✓ / B站 ✓）</strong>：</p>
+    <ul>
+      <li><strong>Firefox 用户（最省事）</strong>：在 Firefox 登录好 YouTube 和 B站后，点 <span class="pill">Firefox 一键自动同步</span> 即可（无需关闭 Firefox）。</li>
+      <li><strong>Chrome / Edge 用户</strong>：使用浏览器扩展「Get cookies.txt LOCALLY」导出或复制文本，点面板里的 <span class="pill">导入</span> 或 <span class="pill">粘贴</span> 保存即可。</li>
+      <li><strong>B站独立登录</strong>：也可直接点击面板里的 <span class="pill">登录 Bilibili</span> 在内置窗口扫码登录，关闭窗口后自动同步。</li>
+    </ul>
+  </div>
+
+  <!-- 4. 4-Deck Crossfader, Layouts & Output -->
+  <h2>四、四通道任意转场、多屏布局与大屏输出</h2>
+  <div class="card">
+    <h3>1. 任意四轨道交叉转场（例如 A → B → C → D）</h3>
+    <ol>
+      <li>在右侧「交叉推子」标题栏右侧，有两组 <span class="pill">A B C D</span> 按钮（左侧为左端轨道，右侧为右端轨道）。</li>
+      <li><strong>实战示例（从正在播的 B 切到 C）</strong>：当前如果是 <code>A ↔ B</code> 且推子在最右（正在出 B 画面），先在左端点击 <strong>B</strong>（系统会自动无缝互换为 <code>B ↔ A</code> 并翻转推子位置，大屏画面完全不闪烁），再在右端点击 <strong>C</strong>（软件自动把 C 不透明度拉至 100%、把离场的 A 降为 0% 防止遮挡）。</li>
+      <li>在下方选择想要的转场风格（<strong>淡入淡出 / 划像 / 故障风 / 缩放冲击</strong>——仅选特效不会误触发切画面）。</li>
+      <li>手动拖动交叉推子，或点击 <span class="pill">自动转场</span>，画面与音频都会丝滑过渡到 <strong>C</strong>！</li>
+    </ol>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:24%;">功能模块</th>
+        <th style="width:76%;">实用说明</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>7 种多通道布局预设</strong></td>
+        <td>
+          <strong>自由混音</strong>（正常交叉推子叠层）、<strong>左右分屏</strong> / <strong>上下分屏</strong>（支持切换 <code>A/B</code>、<code>A/D</code>、<code>B/C</code>、<code>C/D</code> 四组配对）、<strong>四宫格 2×2</strong>（四路同播）、<strong>画中画 PiP</strong>、<strong>三联屏</strong>、<strong>四联竖屏</strong>。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>大屏输出 &amp; 独立选源</strong></td>
+        <td>
+          点顶部 <span class="pill">弹出大屏输出</span> 右侧的小下拉箭头，可自由选择：① 投放到哪一块显示器（默认自动选外接投影仪）；② 输出源设为 <strong>PGM（主混音）</strong> 或 <strong>强制直出 A / B / C / D 单轨</strong>。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>滤镜 / 裁剪 / 混合模式</strong></td>
+        <td>
+          每个通道独立支持 6 种混合模式（正常 / 线性减淡 / 正片叠底 / 滤色 / 差值 / 排除）、缩放位移旋转与四边裁剪（可裁掉黑边/字幕条）、以及 9 项实时 GPU 滤镜；主输出另有一套全局 Master FX。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>多声卡 CUE 耳机监听</strong></td>
+        <td>
+          点顶部 <span class="pill">音频路由</span>，将「主输出 (PA)」选为现场音响，「耳机监听 (CUE)」选为耳机声卡。演出时点某通道的 <span class="pill">CUE</span> 按钮，即可台下用耳机单独预听该视频，而大屏音响只出主混音。
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 5. Anisong Shazam -->
+  <h2>五、动漫歌听歌识曲悬浮窗（VJ 听 DJ 放歌找片神器）</h2>
+  <div class="card">
+    <p>本功能专为<strong>「DJ 放歌、VJ 现场听歌快速上对应动画画面」</strong>打造。软件启动时<strong>不会自动打开</strong>，需要时点击顶部 <span class="pill">听歌识曲</span> 按钮即可呼出独立置顶小窗。</p>
+    <ol>
+      <li><strong>选择收音设备与感度</strong>：下拉选择你的麦克风或调音台 Line-In。默认 <strong>自动 AGC</strong> 同时适配安静房间测试与 Club 大音量现场；若现场低音过猛或太轻，可直接拖动感度滑块切为 <strong>手动（0.2x–12x）</strong>，观察录音时的绿色/黄色 <span class="pill">IN</span> 电平条（保持在 40%–75% 最佳，超过 88% 变红代表过载）。</li>
+      <li><strong>开始识曲（12 秒完整窗口 + 4.5 秒秒出）</strong>：点 <span class="pill">开始识曲</span> 后会自动静音 GUGUGAGAVJ 自身播放音（防串音）。热门歌通常在 <strong>4.5 秒命中后立刻停麦</strong>并弹出视频列表；小众曲/角色歌/C/W 曲会自动录满 12 秒以确保命中率。</li>
+      <li><strong>智能排序 10 条推荐（YouTube 5 + B站 5 混排）</strong>：
+        <ul>
+          <li>严格按原曲语种（日文原题 + 作品名/CV）精准检索，自动过滤 AI 生成标签、素人翻唱/翻弹、音游谱面、开箱及同名无关视频。</li>
+          <li>按内容质量排序（不偏袒平台）：<strong>无字幕 NCOP/NCED ＞ 原动画 OP/ED/插入歌/官方 MV ＞ 2.5次元真人演唱会 Cut（Love Live 等） ＞ 动画 PV ＞ MAD/AMV</strong>；仅真正版权方/艺人官方账号才会标注 <span class="pill">公式/官方</span>。</li>
+        </ul>
+      </li>
+      <li><strong>一键导入轨道</strong>：看封面和标题挑好视频，点卡片下方的 <span class="pill">A</span> <span class="pill">B</span> <span class="pill">C</span> <span class="pill">D</span>，立即自动解析并载入对应通道！也可以直接在小窗搜索框输入歌名/番名手动搜片。</li>
+    </ol>
+  </div>
+
+  <!-- 6. Web MIDI Hardware Controllers -->
+  <h2>六、Web MIDI 硬件控制器与一键学习 (MIDI Learn)</h2>
+  <div class="card">
+    <ul>
+      <li><strong>即插即用 &amp; 多机协同</strong>：插上 USB MIDI 控制器自动热插拔识别，支持同时连接多台设备（如一台 <code>nanoKONTROL2</code> 控推子 + 一台 <code>LPD8</code> 按瞬时特效）。</li>
+      <li><strong>内置 4 套出厂自动预设</strong>：<code>KORG nanoKONTROL2</code>、<code>AKAI MIDImix</code>、<code>Numark DJ2GO2 Touch</code>（支持转盘相对增量精细搓动进度条）、<code>AKAI LPD8</code>（8 打击垫按住生效/松开恢复瞬时特效 + 8 旋钮参数）。</li>
+      <li><strong>MIDI Learn &amp; 双向 LED 灯效</strong>：点顶部 <span class="pill">MIDI Learn</span> 后点击界面任意推子/按钮，再拨动硬件即可绑定并自动保存（右键可清除，支持 JSON 导入导出）；软件内 Cue / 静音 / 特效激活时自动回传 <code>127/0</code> 点亮或熄灭硬件 LED 灯。</li>
+    </ul>
+  </div>
+
+  <!-- 7. Pioneer DJ Pro DJ Link -->
+  <h2>七、Pioneer DJ / AlphaTheta Pro DJ Link 局域网直连</h2>
+  <div class="card">
+    <ul>
+      <li><strong>有线直连读取 CDJ 信息</strong>：将电脑网线接入现场 CDJ / DJM 所在的交换机，点击顶部 <span class="pill">LINK: OFF</span> 徽章，选择高亮显示的 <code>169.254.x.x</code> 有线网卡即可实时读取 CDJ 1–4 的歌名、艺人、专辑封面、精确 BPM Beat Grid 与 On-Air 红圈状态（默认虚拟设备号 <strong>ID 5</strong>，兼容 CDJ-2000NXS2 4 台与 CDJ-3000 6 台上限，也支持被动只读模式）。</li>
+      <li><strong>双模智能曲目感知 &amp; 预备曲目提示</strong>：CDJ 加载新歌但尚未推起推子时即会显示 <code>NEXT CUE</code> 预备提示，点卡片上的 <span class="pill">搜动画视频</span> 可一键呼出 Shazam 窗搜片；当某台 CDJ 变为 <code>On-Air</code> 时自动暂停 Shazam 后台识曲以节省 CPU，网线断开时无缝回退至 Shazam / 音频节拍检测。</li>
+      <li><strong>三大现场视觉联动</strong>：① <strong>Now Playing 磨砂玻璃卡片</strong>（自动跟随当前主要播放轨道，Mix 模式下以占比＞50% 的主轨为准，支持<strong>双击或点铅笔手动修改曲名/艺人</strong>、默认 50% 磨砂透明度与浅/深色调可调、自由拖动缩放与隐藏，与外接大屏 1920×1080 1:1 像素对齐）；② <strong>Beat-Sync 节拍特效</strong>（将 CDJ 精确 Beat Grid 直接送入 WebGL Shader，驱动缩放冲击 / 色差脉冲 / 频闪，完全不受 DJ 抽低音或滤波影响）；③ 可选 <strong>On-Air 自动切画面</strong>（CDJ 1–4 对应平滑推动通道 A–D）。</li>
+      <li><strong>无硬件虚拟 CDJ-3000 测试台</strong>：手头没有实体 CDJ 时，可点击面板底部 <span class="pill">启动演练</span>，本地模拟双机切歌、On-Air 切换、BPM 调整与全部联动效果。</li>
+    </ul>
+  </div>
+
+  <!-- 8. Tips & FAQ -->
+  <h2>八、现场演出优化与常见问题 (FAQ)</h2>
+  <div class="tip">
+    <strong>轻薄本省电与低占用建议：</strong>顶部可随时切换 <strong>演出 1080p60</strong> 与 <strong>省电 720p30</strong>；不透明度为 0 且静音的后台通道会自动进入智能休眠降帧，确保 16GB 轻薄本长时间演出不卡顿、不爆内存。
+  </div>
+  <div class="warn">
+    <strong>常见问题速查：</strong>
+    <ul style="margin-bottom:0;">
+      <li><strong>为什么 Shazam 偶发搜不到极冷门曲目？</strong> 极少数仅随 BD 蓝光盘附赠、未上架流媒体的特典歌不在 Shazam 曲库中，可在识曲窗搜索框直接手打番名/歌名搜片；同时请确保麦克风未过载（电平条不要长红）。</li>
+      <li><strong>在线视频突然无法解析？</strong> 大多是 Cookies 过期，打开顶部 <span class="pill">Cookies</span> 重新点一次同步或导入最新 <code>cookies.txt</code> 即可恢复。</li>
+      <li><strong>Windows 资源管理器里 exe 图标没立刻刷新？</strong> 这是 Windows 图标缓存延迟所致，按 <code>F5</code> 刷新文件夹或将程序文件夹复制/重命名一次即可看到高清企鹅图标。</li>
+    </ul>
+  </div>
+
+  <div class="footer">
+    GUGUGAGAVJ / ググガガVJ v1.1 · WebGL 2.0 Live Visual Mixing Studio · 中文使用说明
+  </div>
+</body>
+</html>

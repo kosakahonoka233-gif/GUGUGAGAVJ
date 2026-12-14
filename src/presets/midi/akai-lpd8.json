@@ -1,0 +1,25 @@
+{
+  "id": "akai-lpd8",
+  "name": "AKAI LPD8",
+  "matchRegex": "lpd\\s*8",
+  "description": "8 Momentary VJ FX pads (Note 36-43) with LED sync + 8 FX parameter knobs (CC 70-77)",
+  "mappings": [
+    { "channel": 1, "type": "note", "number": 36, "target": "master.fx.rgbSplit", "mode": "momentary", "momentaryValue": 0.85, "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 37, "target": "master.fx.kaleidoscope", "mode": "momentary", "momentaryValue": 0.75, "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 38, "target": "master.fx.sobelEdge", "mode": "momentary", "momentaryValue": 0.9, "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 39, "target": "master.fx.mosaic", "mode": "momentary", "momentaryValue": 0.7, "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 40, "target": "master.fx.strobe", "mode": "momentary", "momentaryValue": 0.85, "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 41, "target": "master.fx.invert", "mode": "momentary", "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 42, "target": "master.blackout", "mode": "momentary", "ledFeedback": true },
+    { "channel": 1, "type": "note", "number": 43, "target": "master.fx.hue", "mode": "momentary", "momentaryValue": 0.85, "ledFeedback": true },
+
+    { "channel": 1, "type": "cc", "number": 70, "target": "master.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 71, "target": "master.fx.kaleidoscope", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 72, "target": "master.fx.sobelEdge", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 73, "target": "master.fx.mosaic", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 74, "target": "master.fx.strobe", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 75, "target": "master.fx.hue", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 76, "target": "master.fx.saturation", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 77, "target": "master.fx.contrast", "mode": "absolute", "ledFeedback": false }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "korg-nanokontrol2",
+  "name": "KORG nanoKONTROL2",
+  "matchRegex": "nanokontrol\\s*2",
+  "description": "4-Deck Opacity faders, Master brightness, Deck FX knobs, CUE & Visual Mute buttons with LED feedback",
+  "mappings": [
+    { "channel": 1, "type": "cc", "number": 0, "target": "deck.A.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 1, "target": "deck.B.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 2, "target": "deck.C.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 3, "target": "deck.D.opacity", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 7, "target": "master.opacity", "mode": "absolute", "ledFeedback": false },
+
+    { "channel": 1, "type": "cc", "number": 16, "target": "deck.A.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 17, "target": "deck.B.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 18, "target": "deck.C.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 19, "target": "deck.D.fx.rgbSplit", "mode": "absolute", "ledFeedback": false },
+
+    { "channel": 1, "type": "cc", "number": 32, "target": "deck.A.cue", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "cc", "number": 33, "target": "deck.B.cue", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "cc", "number": 34, "target": "deck.C.cue", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "cc", "number": 35, "target": "deck.D.cue", "mode": "toggle", "ledFeedback": true },
+
+    { "channel": 1, "type": "cc", "number": 48, "target": "deck.A.visualMute", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "cc", "number": 49, "target": "deck.B.visualMute", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "cc", "number": 50, "target": "deck.C.visualMute", "mode": "toggle", "ledFeedback": true },
+    { "channel": 1, "type": "cc", "number": 51, "target": "deck.D.visualMute", "mode": "toggle", "ledFeedback": true }
+  ]
+}
