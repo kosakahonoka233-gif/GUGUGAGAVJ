@@ -1,5 +1,7 @@
 # Changelog / 版本更新日志
 
+> 日本語版の更新履歴はこちら → **[CHANGELOG.ja.md](./CHANGELOG.ja.md)**
+
 All notable changes, new features, and bug fixes for **GUGUGAGAVJ / ググガガVJ** are documented in this file.
 
 ---

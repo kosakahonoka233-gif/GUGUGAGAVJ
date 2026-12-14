@@ -4,6 +4,12 @@
   <p><strong>轻量级 · 高性能 · 中/日/英三语专业实时 VJ 视觉混音演出桌面软件</strong></p>
   <p>Lightweight, GPU-Accelerated Trilingual (简体中文 / 日本語 / English) Live VJ Mixing Studio — built for Anisong / Club VJing</p>
   <p>
+    <a href="./README.ja.md"><strong>日本語 README はこちら</strong></a> ·
+    <a href="./CHANGELOG.md">更新日志 (中文)</a> ·
+    <a href="./CHANGELOG.ja.md">更新履歴 (日本語)</a> ·
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest">Windows 免安装版下载</a>
+  </p>
+  <p>
     <code>Electron 33</code> · <code>React 18</code> · <code>TypeScript</code> · <code>WebGL 2.0 (GLSL ES 3.00)</code> · <code>Web Audio API</code> · <code>Web MIDI</code> · <code>Pro DJ Link</code> · <code>ShazamIO</code>
   </p>
 </div>
