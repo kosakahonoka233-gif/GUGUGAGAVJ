@@ -161,12 +161,13 @@ export class LocalMediaServer {
     };
     this.muxTokens.set(token, entry);
     // Delay & serialize background zero-transcode SSD cache so newly loaded decks never
-    // compete with live video playback handshake or saturate network/disk I/O.
+    // compete with initial playback handshake while getting full native byte-range seeking
+    // ready within seconds.
     const delayTimer = setTimeout(() => {
       this.cacheDelayTimers.delete(delayTimer);
       if (!this.muxTokens.has(token) || entry.cacheReady || entry.cacheProc) return;
       this.enqueueBackgroundDashCache(token, entry);
-    }, 3500);
+    }, 1200);
     this.cacheDelayTimers.add(delayTimer);
     return `http://127.0.0.1:${this.port}/mux?id=${token}`;
   }
@@ -534,7 +535,18 @@ export class LocalMediaServer {
     res: http.ServerResponse
   ): void {
     const ffmpegBin = resolveFfmpegPath();
-    const args: string[] = ['-loglevel', 'error', '-fflags', '+genpts+discardcorrupt'];
+    const args: string[] = [
+      '-loglevel',
+      'error',
+      '-probesize',
+      '256k',
+      '-analyzeduration',
+      '200000',
+      '-fflags',
+      '+nobuffer+genpts+discardcorrupt',
+      '-flags',
+      'low_delay',
+    ];
 
     if (startSeconds > 0) {
       args.push('-ss', startSeconds.toFixed(2));
@@ -615,7 +627,18 @@ export class LocalMediaServer {
       .join('\r\n');
     const headerArg = headerLines ? `${headerLines}\r\n` : '';
 
-    const args: string[] = ['-loglevel', 'error', '-fflags', '+genpts+discardcorrupt'];
+    const args: string[] = [
+      '-loglevel',
+      'error',
+      '-probesize',
+      '256k',
+      '-analyzeduration',
+      '200000',
+      '-fflags',
+      '+nobuffer+genpts+discardcorrupt',
+      '-flags',
+      'low_delay',
+    ];
     args.push(
       '-thread_queue_size',
       '1024',
@@ -645,10 +668,13 @@ export class LocalMediaServer {
     args.push('-i', entry.audioUrl);
 
     // Zero-transcode H.264 DASH video + audio muxing into fragmented MP4:
-    // - At start=0: pure stream copy (-c:v copy -c:a copy) for minimal latency & CPU
-    // - On seek (start>0): aresample aligns audio PTS cleanly to 0.000 with zero A/V gap
+    // Use pure stream copy (-c:a copy) for AAC/M4A audio even on seeks for instant startup;
+    // only transcode when upstream audio is WebM/Opus/Vorbis (incompatible with MP4 container).
+    const audioNeedsTranscode = /(?:mime=audio(?:%2F|\/)webm|\.webm(?:\?|$)|opus|vorbis)/i.test(
+      entry.audioUrl
+    );
     args.push('-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy');
-    if (startSeconds > 0) {
+    if (audioNeedsTranscode) {
       args.push('-af', 'aresample=async=1:first_pts=0', '-c:a', 'aac', '-b:a', '160k');
     } else {
       args.push('-c:a', 'copy');
