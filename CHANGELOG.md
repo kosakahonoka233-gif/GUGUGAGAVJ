@@ -4,6 +4,59 @@
 
 ---
 
+## [v1.1.2] - 2026-12-14
+
+### 🇯🇵 日本語
+
+#### 新機能
+- **macOS（Apple Silicon `arm64`）正式対応＆ゼロ警告ワンコマンド導入**
+  - GitHub Actions のクラウド環境でビルド・起動検証済みの macOS 版（`GUGUGAGAVJ-1.1.2-arm64.dmg` / `GUGUGAGAVJ-1.1.2-arm64-mac.zip`）をリリース。
+  - Chromium 130 H.264/AAC 対応 `libffmpeg.dylib`、Python 不要のスタンドアロン `shazam_recognize`（arm64）、ユニバーサル `yt-dlp_macos`、マイク＆ローカルネットワーク権限宣言、ad-hoc 署名をすべて同梱。
+  - Apple 公証なしの無料アプリでブラウザ経由ダウンロード時に出る Gatekeeper 警告を回避するため、**ターミナル1行インストールスクリプト（`scripts/install-mac.sh`）** と **Homebrew Cask（`Casks/gugugagavj.rb`）** を用意。
+
+#### 不具合修正・画質・検索アルゴリズム強化
+- **外部出力がプレビューよりぼやける問題を修正（ネイティブ 1080p シャープ画質化）**
+  - WebRTC ループバックの `degradationPreference` を `maintain-resolution`（`scaleResolutionDownBy: 1.0`）および `contentHint: 'detail'` へ変更し、1080p→540p/720p への勝手な解像度低下を禁止。
+  - ローカル SDP に高ビットレート開始設定（1080p30 時 `min=18Mbps / start=24Mbps / max=35Mbps`）を注入し、1フレーム目からプレビュー同等のくっきりしたアニメ線画・字幕を維持。
+- **動画再生開始時に意図しないズーム演出が入る問題を修正**
+  - Beat-Sync エフェクトを既定 OFF へ変更（既存設定も自動移行し、Now Playing 配置は維持）。手動 ON 時も再生開始直後の無音→出音スパイクで誤発火しないようベースライン安定化を追加。
+- **すりガラス風 Now Playing カードの低透明度（0%〜5%）がプレビューと外部出力でズレる問題を修正**
+  - 透明度スライダーを **`0%〜100%`** へ拡張し、ぼかし半径・彩度・枠線・影を透明度と出力スケールに比例して滑らかに減衰。低透明度時に外部出力側だけ白濁・緑濁りする現象を解消。
+- **アニソン検索精度の大幅強化**
+  - `(Instrumental)` / `(TV Size)` 等の付記を自動除去し、短い英語曲名（例：`First Step`）にもアーティスト／作品名照合を必須化。アルバム名内の作品名（例：`「空色ユーティリティ」キャラクターソング・ミニアルバム`、`TVアニメ「やがて君になる」エンディングテーマ`）を最優先抽出し、Wikipedia 制作会社ページからの他作品誤混入を防止。
+  - `KADOKAWAanime`・`FURYU Pictures`・`AniTone`・`MAGES.` 等の連結公式チャンネル名に対応し、公式チャンネルの単曲 `試聴動画` を正しく採用。
+  - 曲名を含まない公式アニメ OP/ED（例：`TVアニメ『ゆるキャン△ SEASON３』オープニング映像`）も Stage 2 で確実に救出（全角 `SEASON３` 判定＋Stage 1 未採用 ID の誤スキップ解消）。
+  - `PAINTVERSION`（手描きパロディ）・`Dance Practice`・別アーティストによるカバー（例：`CANDY TUNE`）・35秒未満のショート動画・`Audiosurf` 音ゲーを除外し、キャラ特別版（例：`霞特別版 / 雫特別版`）や同一投稿者による独占を制限して原版を上位確保。
+  - Bilibili 検索結果の削除済み／地域制限動画（`-404 / -403 / 62002`）を ~150ms 並列チェックで事前に除外。
+- **初回クリックでデッキ再生が始まらない不具合の修正＆初回読込高速化**
+  - `autoplay-policy=no-user-gesture-required` を追加して Shazam 別窓からの1クリック読込再生を確実にし、`mediaLoader.ts` の重複 `video.load()` による二重 FFmpeg 起動を撤去。
+  - 初期接続保護時間を 10 秒へ延長し `ensureVideoPlaying` 自動リトライを導入。さらに 3 分間 URL 解決キャッシュと Bilibili ログイン Cookie 時のネイティブ HTTPS 高速解決（~300ms）を追加。
+
+---
+
+### 🇨🇳 简体中文
+
+#### 新增功能
+- **正式支持 macOS（Apple Silicon `arm64`）与零弹窗一键安装**
+  - 新增 GitHub Actions 云端自动构建与实机冒烟测试流程，正式发布 `GUGUGAGAVJ-1.1.2-arm64.dmg` 与 `GUGUGAGAVJ-1.1.2-arm64-mac.zip`（内置 H.264/AAC `libffmpeg.dylib`、独立免 Python `shazam_recognize` 与通用 `yt-dlp_macos`）。
+  - 提供零成本免浏览器隔离警告的 **终端一行安装脚本（`scripts/install-mac.sh`）** 与 **Homebrew Cask（`Casks/gugugagavj.rb`）**，装完直接双击打开。
+
+#### 修复与画质/算法全面优化
+- **修复外接输出比预览糊（锁定原生 1080p 锐利画质）**
+  - 外接投屏 WebRTC 切换为 `maintain-resolution` + `scaleResolutionDownBy = 1.0` + `contentHint = 'detail'`，禁止自动降分辨率至 540p/720p；注入本地回环 SDP 高码率起始参数（1080p30 下 `18–35 Mbps` 硬件 H.264），首帧起即与预览窗同样清晰。
+- **去除视频开始播放时不必要的缩放特效**
+  - 将 Beat-Sync 节拍特效改为默认关闭（自动迁移旧缓存并保留 Now Playing 布局），并增加音频基线预热防止手动开启后在开播瞬间误触发缩放。
+- **修复磨砂玻璃 Now Playing 在 5% 透明度下预览与输出不一致**
+  - 透明度滑块扩展为 **`0%–100%`**，模糊半径、饱和度、边框与阴影均按透明度与舞台比例同步衰减，低透明度时彻底清透且双屏观感一致。
+- **动漫歌搜索算法深度优化**
+  - 自动剥离 `(Instrumental)/(TV Size)` 后缀并对短英文歌名（如 `First Step`）强制校验艺人/动画名；优先提取专辑名引号中的动画名（如《空色ユーティリティ》《やがて君になる》），阻止维基制作公司词条跨歌串扰。
+  - 支持 `KADOKAWAanime`、`FURYU Pictures` 等连写官方频道，放行官方单曲 `試聴動画`；修复 Stage 2 漏掉标题不含歌名的官方 OP（如《ゆるキャン△ SEASON３》OP），并补全全角季数识别。
+  - 过滤 `PAINTVERSION` 恶搞、`Dance Practice`、异艺人翻唱（如 `CANDY TUNE`）、`< 35s` 短视频与 `Audiosurf`；限制角色特别版与单一搬运号刷屏确保原版上榜；新增 B 站死链（`-404`）~150ms 并行预检。
+- **修复首次点击导入轨道不播放 & 首次加载提速**
+  - 启用 `autoplay-policy=no-user-gesture-required` 解决 Shazam 跨窗导入被拦截；移除 `mediaLoader.ts` 重复 `video.load()` 杜绝双 FFmpeg 竞态；加入 10s 冷启动保护、`ensureVideoPlaying` 自动重试、3 分钟解析缓存与 B 站原生 API ~300ms 极速解析。
+
+---
+
 ## [v1.1.1] - 2026-12-14
 
 ### 🇯🇵 日本語

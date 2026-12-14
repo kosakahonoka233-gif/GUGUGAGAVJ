@@ -6,7 +6,7 @@
     <a href="#日本語"><strong>日本語</strong></a> ·
     <a href="#中文说明"><strong>简体中文</strong></a> ·
     <a href="#更新履歴--版本更新日志"><strong>更新履歴 / Changelog</strong></a> ·
-    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Windows版ダウンロード / 下载</strong></a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.1.2)</strong></a>
   </p>
   <p>
     <code>Electron 33</code> · <code>React 18</code> · <code>TypeScript</code> · <code>WebGL 2.0 (GLSL ES 3.00)</code> · <code>Web Audio API</code> · <code>Web MIDI</code> · <code>Pro DJ Link</code> · <code>ShazamIO</code>
@@ -70,8 +70,40 @@
 - **ニューモーフィズム UI（ライト／ダーク自動切替）**：OS テーマに自動追従し、日本語・簡体字中国語・英語をいつでも切替可能。日本語／中国語の PDF 説明書も同梱しています。
 - **ノートPC向けの軽量＆GPU ハードウェアデコード設計**：Windows の `ANGLE D3D11` / `D3D11VideoDecoder` による GPU ハードウェアデコードとゼロコピー WebGL2 テクスチャ転送、高リフレッシュレート画面でも無駄な描画を行わない **30fps 固定ペーシング**（`1080p30` / `720p30`）、外部出力への GPU H.264 ハードウェアエンコード優先送信、裏処理の別プロセス分離により、16GB メモリのノートPCでも安定・滑らかに動作します。
 
-### ダウンロード（Windows 64-bit インストール不要版）
-Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から最新の Win64 ZIP（`GUGUGAGAVJ_v1.1.1_Win64.zip`）をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
+### ダウンロード＆インストール
+
+#### Windows 64-bit（インストール不要版）
+Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.1.2_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
+
+#### macOS（Apple Silicon M1 / M2 / M3 / M4 対応）
+
+> **なぜ「ターミナル1行コマンド」または「Homebrew」でのインストールを推奨しているのか？**
+> 本ソフトは無料の個人開発・オープンソースアプリであり、年額 \$99 の Apple Developer Program 公証（Notarization）を取得していません。macOS の仕様上、Safari や Chrome などのブラウザから `.dmg` を直接ダウンロードすると自動的に隔離属性（`com.apple.quarantine`）が付与され、初回起動時に「開発元を確認できないため開けません／壊れています」と表示されます。
+> **ターミナル（`curl`）や Homebrew 経由でインストールすると隔離属性が付かないため、インストール後は「アプリケーション」フォルダからダブルクリックするだけでそのまま起動できます。**
+
+**方法 1：1行コマンドで自動インストール（いちばん簡単・おすすめ）**
+Mac の「ターミナル」を開き、下のコマンドをコピー＆ペーストして Enter を押すだけで、最新版（H.264 対応 `libffmpeg`・独立 Shazam エンジン・`yt-dlp` 同梱）が `/Applications/GUGUGAGAVJ.app` に自動導入され起動します。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kosakahonoka233-gif/GUGUGAGAVJ/main/scripts/install-mac.sh | bash
+```
+
+**方法 2：Homebrew Cask でインストール（Homebrew をお使いの方）**
+
+```bash
+brew tap kosakahonoka233-gif/gugugagavj https://github.com/kosakahonoka233-gif/GUGUGAGAVJ
+brew install --cask --no-quarantine gugugagavj
+```
+
+**方法 3：`.dmg` をブラウザから手動ダウンロードする場合**
+1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.1.2-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
+2. 初回起動時に警告が出た場合は、ターミナルで以下の1行を実行してください（次回以降はダブルクリックで起動できます）：
+   ```bash
+   xattr -cr /Applications/GUGUGAGAVJ.app
+   ```
+   （または「システム設定 → プライバシーとセキュリティ」下部の「このまま開く」をクリックしてください。）
+
+> 初回に Shazam 聴き取りや Pro DJ Link を使う際、macOS から「マイクへのアクセス」「ローカルネットワークのアクセス」の許可確認が表示されるので「許可」を選んでください。
 
 ---
 
@@ -87,10 +119,66 @@ Python や FFmpeg の別途インストールは不要です。[Releases ペー�
 6. **独立「图片图层」多图透明 PNG 悬浮窗**：按钮位于主监视器「黑场」旁，不占用视频轨道；支持一次导入多张透明 PNG/GIF/图片，自由排序、调透明度/缩放/旋转/混合模式，在浮窗或主画面直接拖动缩放并 1:1 同步至外接大屏。
 7. **Web MIDI 硬件控制器 + 多声卡 CUE 耳机监听**：支持多设备热插拔、4 套出厂自动预设（`KORG nanoKONTROL2` / `AKAI MIDImix` / `Numark DJ2GO2 Touch` / `AKAI LPD8`）、一键 MIDI Learn 与双向 LED 灯效同步；Web Audio `setSinkId()` 独立分流舞台主输出与耳机监听。
 
+### 下载与安装（Windows & macOS）
+
+#### Windows 64-bit（绿色免安装）
+无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.1.2_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
+
+#### macOS（Apple Silicon M1 / M2 / M3 / M4）
+
+> **为什么推荐 Mac 用户用「一行命令」或「Homebrew」安装？**
+> 本软件为免费开源项目，未购买 \$99/年 的 Apple Developer 苹果官方公证证书。根据 macOS 安全机制，凡是通过浏览器 / 微信直接下载的 `.dmg`，系统会自动打上隔离标签（`com.apple.quarantine`），双击时会弹出“无法验证开发者 / 应用已损坏”。
+> **通过终端 `curl` 或 Homebrew 下载安装不会触发浏览器隔离标签，装完后即可在「应用程序」里直接双击打开、零弹窗报错。**
+
+**方式 1：一行命令自动安装（最省事 · 推荐）**
+打开 Mac 自带的「终端（Terminal）」，粘贴下面这行命令并回车，会自动下载最新版并安装到 `/Applications/GUGUGAGAVJ.app` 且立即启动（内置 H.264 硬解、独立免 Python 识曲引擎与 `yt-dlp`）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kosakahonoka233-gif/GUGUGAGAVJ/main/scripts/install-mac.sh | bash
+```
+
+**方式 2：使用 Homebrew Cask 安装**
+
+```bash
+brew tap kosakahonoka233-gif/gugugagavj https://github.com/kosakahonoka233-gif/GUGUGAGAVJ
+brew install --cask --no-quarantine gugugagavj
+```
+
+**方式 3：浏览器手动下载 `.dmg`**
+1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.1.2-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
+2. 首次打开若被系统拦截，在终端执行一次以下命令即可永久放行：
+   ```bash
+   xattr -cr /Applications/GUGUGAGAVJ.app
+   ```
+   （或打开「系统设置 → 隐私与安全性」点击底部的「仍要打开」。）
+
+> 首次使用 Shazam 听歌识曲或 Pro DJ Link 时，请在 macOS 系统弹窗中允许「麦克风」与「本地网络」权限。
+
 ---
 
 <a id="更新履歴--版本更新日志"></a>
 ## 更新履歴 / 版本更新日志
+
+### [v1.1.2] - 2026-12-14
+
+#### 日本語
+- **macOS（Apple Silicon `arm64`）正式対応＆ワンコマンド／Homebrew 導入**
+  - GitHub Actions クラウドビルドにより macOS 版（`.dmg` / `.zip`）を正式提供。Chromium 130 H.264/AAC 対応 `libffmpeg.dylib`、Python 不要のネイティブ `shazam_recognize`、ユニバーサル `yt-dlp_macos`、マイク／ローカルネットワーク権限設定を標準同梱。
+  - Gatekeeper の隔離警告を回避してそのまま起動できる **1行インストールスクリプト (`install-mac.sh`)** と **Homebrew Cask (`Casks/gugugagavj.rb`)** を追加。
+- **外部出力の画質をプレビュー同等へ大幅向上＆不要な再生開始ズームを撤去**
+  - 外部出力 WebRTC で解像度自動低下が起きていた設定を `maintain-resolution`＋`contentHint: 'detail'`＋ローカルループバック高ビットレート（1080p30 時 18–35Mbps、ハードウェア H.264）へ刷新し、本番プロジェクター画面でもプレビューと同じシャープな 1080p 画質を実現。
+  - 動画再生開始時に意図せず発火していた Beat-Sync ズーム演出を既定 OFF へ変更（必要な場合のみ `LINK` パネルから手動 ON）。
+  - すりガラス風 Now Playing カードの背景透明度を `0%〜100%` へ拡張し、ぼかし量・枠線・影を透明度と出力スケールに比例減衰させ、低透明度でもプレビューと外部出力が完全に一致するよう修正。
+- **アニソン検索精度・初回インポート再生の安定性を全面強化**
+  - `KADOKAWAanime` / `FURYU Pictures` 等の連結公式チャンネル名と公式 `試聴動画` に対応。`(Instrumental)` 等の付記除去、アルバム名からの作品名抽出、`PAINTVERSION`・別アーティストカバー（例：CANDY TUNE）・35秒未満ショート・音ゲー（Audiosurf 等）の除外、同一投稿者／キャラ特別版の偏り制限、および Bilibili 削除済み（`-404`）リンクの事前除外を追加。
+  - 初回クリックでデッキ再生が始まらない不具合（別窓 Shazam からの自動再生制限＋重複 `video.load()`＋早すぎるタイムアウト）を修正し、3分間キャッシュ＆Bilibili 高速ネイティブ API 解決で初回読込を高速化。
+
+#### 简体中文
+- **正式支持 macOS（Apple Silicon `arm64`）+ 零隔离一行命令 / Homebrew Cask 安装**：云端构建 `.dmg` 与 `.zip`（内置 H.264/AAC `libffmpeg.dylib`、免 Python 独立识曲引擎与 `yt-dlp_macos`），提供 `install-mac.sh` 一行安装与 `Casks/gugugagavj.rb` 避开浏览器隔离弹窗，装完双击即用。
+- **修复外接输出比预览糊、移除开播误触发缩放特效、修复 0%–5% 磨砂透明度不一致**：外接投屏改为 `maintain-resolution` + `detail` + 本地回环 18–35Mbps 硬件 H.264 锁死原生 1080p 锐度；默认关闭 Beat-Sync 避免开播瞬间缩放冲击；Now Playing 透明度扩展至 `0%–100%` 且模糊半径与边框按比例衰减，预览与大屏 1:1 透亮一致。
+- **全面强化动漫歌搜索精度与首次导入必播**：修复 `First Step (Instrumental)` 无关结果、`hectopascal` 漏掉 `KADOKAWAanime`、`どこにいても君は君` 特别版霸榜、`レイドバックジャーニー` 漏掉 `FURYU Pictures` 官方 OP 与异艺人翻唱/恶搞版混入，新增 B 站死链（`-404`）~150ms 并行预检；修复首次点导入不播的跨窗自动播放与双 FFmpeg 竞态，并加入 3 分钟解析缓存与 B 站原生 API 极速解析。
+
+---
 
 ### [v1.1.1] - 2026-12-14
 
