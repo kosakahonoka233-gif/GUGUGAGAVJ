@@ -17,6 +17,8 @@
   - **30fps 固定ペーシング＆外部出力 GPU H.264 最適化**：144/165Hz の高リフレッシュレート画面で 77〜80fps まで過剰描画されていた問題を解消し、アニメ・MV ソースに合わせた **位相ロック 30fps 固定**（`1080p30` / `720p30`）へ統一。さらに外部出力（WebRTC ループバック）を 60fps 25Mbps ソフトウェア VP8 から **30fps・12Mbps・GPU ハードウェア H.264 優先（NVENC / QuickSync / AMF）** へ刷新し、すりガラス上の常時パルスアニメーションも撤去してデュアルモニター時のコマ落ちを大幅に低減。
   - **`TrackSenseManager` の購読リーク修正**：`request-sync` および `emit()` 内で `useVJStore.subscribe()` が重複登録されリスナーが指数増殖していた重大不具合を修正。
   - **定常再生中の UI／音声負荷削減**：`MasterConsole`・`MasterMonitor`・`TopToolbar`・`DeckPanel`・`audioEngine` の不要な高頻度再描画と重複パラメータ設定を整理。ローカル配信サーバーに TCP `setNoDelay(true)`・256KB ストリームバッファ・DASH `-thread_queue_size 1024` を適用。
+- **シークバーを何度も動かすと 0:00 に戻ってしまう不具合を修正**：
+  - 未キャッシュの分割 MP4（`/mux`）で `v.buffered` をシーク可能と誤判定して `v.currentTime` を書き換えていた問題を解消。裏 SSD キャッシュ完了後は自動でネイティブ HTTP 206 レンジ対応の `/mux-cache` へ昇格させ、何度シークしても瞬時・無再読込・0:00 リセット無しで追従するよう改善。ローカル Remux の PTS 整合とシーク中の状態保護も強化。
 - **Shazam 聴き取り／映像検索中の再生カクつきを徹底排除**
   - **独立 `UtilityProcess` への完全分離**：Shazam 聴き取りおよび YouTube / Bilibili / Wikipedia 検索を低優先度（`BELOW_NORMAL`）の独立ワーカープロセス（`shazamWorker`）へ切り出し、動画配信サーバーを担うメインプロセスのイベントループ停止・GC 停止・スレッドプール競合を解消（同時実行時のメインプロセス最大遅延 15.8ms）。
   - **常駐 `--daemon` Shazam エンジン**：`shazam_recognize.exe` に JSON-lines 常駐デーモンモードを追加し、Shazam 窓を開いた直後に事前起動（窓を閉じると自動終了）。毎回の PyInstaller 展開・Windows Defender スキャンによる CPU/ディスクスパイクを撤廃し、認識時間を約 1.6〜2秒から約 220ms へ短縮。
@@ -36,6 +38,9 @@
   - **锁定 30fps 相位稳帧 + 外接大屏 GPU 硬件 H.264 编码**：修复 144/165Hz 高刷屏渲染跑到 77–80fps 的问题，改为精准相位锁定 **30fps**（`1080p30` / `720p30`），GPU 填充与采集负载直降 60%+；外接大屏 WebRTC 回环从 60fps 25Mbps CPU 软编 VP8 升级为 **30fps / 12Mbps / 优先 GPU 硬件 H.264 编码**（`NVENC` / `QuickSync` / `AMF`），并移除磨砂玻璃上的常驻 CSS 脉冲动画避免高刷重绘，彻底解决双屏投屏掉帧。
   - **修复 `TrackSenseManager` 隐藏监听器泄漏**：修复 `request-sync` 与 `emit()` 内重复调用 `useVJStore.subscribe()` 导致 Zustand 订阅器指数级暴涨的严重性能 Bug。
   - **清理稳态播放冗余开销**：优化 `MasterConsole` / `MasterMonitor` / `TopToolbar` / `DeckPanel` / `audioEngine` 消除无意义高频 React 重渲染与冗余 Web Audio 参数写入；本地媒体服务器启用 TCP `setNoDelay(true)`、256KB 流缓冲及 DASH `-thread_queue_size 1024`。
+- **修复多次拖动进度条后一拖就弹回 `0:00` 的问题**：
+  - 根因：`/mux` 分片 MP4（`200 OK` 无 `Accept-Ranges`）在播放一段时间或 SSD 缓存写入后 `v.buffered` 会覆盖整条时间轴，旧逻辑误将其当成可本地跳转流直接写入 `v.currentTime`，导致 Chromium 拒跳并瞬间回退 `0:00`。
+  - 修复：彻底禁止对不可原生 seek 的 fMP4 流直接写 `v.currentTime`；新增 `/mux-status` 与 `/mux-cache` 接口，后台 SSD MP4 缓存完成后首次拖动即自动无缝升级为原生 HTTP `206` 字节范围本地直读（后续任意高频拖动 0ms 瞬跳、零重连、绝不回 `0:00`）；同步修复 `seekTimerRef` 残留、过早解除 `pendingSeekRef` 及本地 Remux PTS 偏移问题。
 - **彻底隔离听歌识曲 / 搜索视频时的播放卡顿**
   - **Electron `UtilityProcess` 进程隔离**：新增 `PRIORITY_BELOW_NORMAL` 独立工作进程 `shazamWorker`，接管全部 Shazam 识曲与 YouTube/B站/Wikipedia 检索，确保负责推流的 Electron 主进程事件循环完全不卡顿（实测并发识曲 + 搜索期间主进程最大延迟仅 15.8ms，0 次超过 20ms）。
   - **常驻 `--daemon` 识曲守护进程**：为 `shazam_recognize.py/.exe` 新增 JSON-lines 常驻模式（打开 Shazam 浮窗自动预热、关闭自动退出），彻底消除每次冷启动解压 17MB 单文件与 Windows Defender 扫描引发的 CPU/磁盘毛刺，热识曲耗时由 ~1.6–2s 降至 ~220ms。

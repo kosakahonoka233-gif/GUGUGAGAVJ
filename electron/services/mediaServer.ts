@@ -335,6 +335,40 @@ export class LocalMediaServer {
       return;
     }
 
+    if (parsed.pathname === '/mux-status') {
+      const entry = this.muxTokens.get(token);
+      if (!entry) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ cacheReady: false }));
+        return;
+      }
+      const ready = Boolean(
+        entry.cacheReady && entry.cachePath && fs.existsSync(entry.cachePath)
+      );
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      });
+      res.end(
+        JSON.stringify({
+          cacheReady: ready,
+          cacheUrl: ready ? `http://127.0.0.1:${this.port}/mux-cache?id=${token}` : null,
+        })
+      );
+      return;
+    }
+
+    if (parsed.pathname === '/mux-cache') {
+      const entry = this.muxTokens.get(token);
+      if (!entry || !entry.cacheReady || !entry.cachePath || !fs.existsSync(entry.cachePath)) {
+        res.writeHead(404);
+        res.end('Cached MP4 not ready');
+        return;
+      }
+      this.serveNativeFile(entry.cachePath, req, res);
+      return;
+    }
+
     if (parsed.pathname === '/mux') {
       const entry = this.muxTokens.get(token);
       if (!entry) {
@@ -468,14 +502,28 @@ export class LocalMediaServer {
         'Content-Length': end - start + 1,
         'Content-Type': contentType,
       });
-      fs.createReadStream(filePath, { start, end, highWaterMark: 256 * 1024 }).pipe(res);
+      const stream = fs.createReadStream(filePath, {
+        start,
+        end,
+        highWaterMark: 256 * 1024,
+      });
+      req.on('close', () => stream.destroy());
+      stream.on('error', () => {
+        if (!res.writableEnded) res.end();
+      });
+      stream.pipe(res);
     } else {
       res.writeHead(200, {
         'Content-Length': totalSize,
         'Accept-Ranges': 'bytes',
         'Content-Type': contentType,
       });
-      fs.createReadStream(filePath, { highWaterMark: 256 * 1024 }).pipe(res);
+      const stream = fs.createReadStream(filePath, { highWaterMark: 256 * 1024 });
+      req.on('close', () => stream.destroy());
+      stream.on('error', () => {
+        if (!res.writableEnded) res.end();
+      });
+      stream.pipe(res);
     }
   }
 
@@ -486,26 +534,24 @@ export class LocalMediaServer {
     res: http.ServerResponse
   ): void {
     const ffmpegBin = resolveFfmpegPath();
-    const args: string[] = [];
+    const args: string[] = ['-loglevel', 'error', '-fflags', '+genpts+discardcorrupt'];
 
     if (startSeconds > 0) {
       args.push('-ss', startSeconds.toFixed(2));
     }
 
     // Stream-copy video into fragmented MP4 for zero-transcode hardware playback in Chromium
+    args.push('-i', filePath, '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy');
+    if (startSeconds > 0) {
+      args.push('-af', 'aresample=async=1:first_pts=0', '-c:a', 'aac', '-b:a', '160k');
+    } else {
+      args.push('-c:a', 'aac', '-b:a', '160k');
+    }
     args.push(
-      '-i',
-      filePath,
-      '-map',
-      '0:v:0',
-      '-map',
-      '0:a:0?',
-      '-c:v',
-      'copy',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '160k',
+      '-avoid_negative_ts',
+      'make_zero',
+      '-max_interleave_delta',
+      '0',
       '-movflags',
       'frag_keyframe+empty_moov+default_base_moof',
       '-f',

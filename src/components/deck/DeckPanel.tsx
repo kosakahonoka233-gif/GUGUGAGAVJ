@@ -112,6 +112,9 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
   const attachmentRef = useRef<MediaAttachment | null>(null);
   const seekTimerRef = useRef<number | null>(null);
   const seekOffsetRef = useRef<number>(0);
+  const seekSeqRef = useRef<number>(0);
+  const isNativeCachedRef = useRef<boolean>(false);
+  const pendingNativeSeekTimeRef = useRef<number | null>(null);
   const knownDurationRef = useRef<number>(0);
   const isScrubbingRef = useRef<boolean>(false);
   const pendingSeekRef = useRef<boolean>(false);
@@ -170,6 +173,16 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
     const video = videoRef.current;
     if (!video) return;
 
+    if (seekTimerRef.current) {
+      window.clearTimeout(seekTimerRef.current);
+      seekTimerRef.current = null;
+    }
+    seekSeqRef.current++;
+    isNativeCachedRef.current = false;
+    pendingNativeSeekTimeRef.current = null;
+    pendingSeekRef.current = false;
+    seekOffsetRef.current = 0;
+
     attachmentRef.current?.destroy();
     if (isImage) {
       video.pause();
@@ -185,6 +198,19 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
       attachmentRef.current = null;
     };
   }, [deck.sourceUrl, deck.isHls, isImage]);
+
+  // Always release scrubbing lock even if pointer is released outside the range slider
+  useEffect(() => {
+    const releaseScrub = () => {
+      isScrubbingRef.current = false;
+    };
+    window.addEventListener('pointerup', releaseScrub);
+    window.addEventListener('pointercancel', releaseScrub);
+    return () => {
+      window.removeEventListener('pointerup', releaseScrub);
+      window.removeEventListener('pointercancel', releaseScrub);
+    };
+  }, []);
 
   const accent = ACCENT_STYLES[deck.accentColor];
   const isIdleThrottled = deck.opacity === 0 && deck.audio.muted && !deck.audio.cueEnabled;
@@ -365,14 +391,25 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
     const resumeAt = Math.max(0, seekOffsetRef.current + (Number.isFinite(video.currentTime) ? video.currentTime : 0));
 
     try {
-      if (attempt <= 2 && isServerSeekable) {
+      if (attempt <= 2 && isServerSeekable && !isNativeCachedRef.current) {
         const baseUrl = deck.sourceUrl
           .replace(/&start=[^&]*/i, '')
+          .replace(/&seq=[^&]*/i, '')
           .replace(/&r=[^&]*/i, '');
         seekOffsetRef.current = resumeAt;
         pendingSeekRef.current = true;
-        seekGraceUntilRef.current = Date.now() + 3000;
+        seekGraceUntilRef.current = Date.now() + 4000;
         video.src = `${baseUrl}&start=${resumeAt.toFixed(2)}&r=${attempt}`;
+        video.load();
+        if (deck.isPlaying) {
+          audioEngine.attachDeckVideo(deckId, video);
+          void audioEngine.resume();
+          await video.play().catch(() => {});
+        }
+      } else if (isNativeCachedRef.current && video.currentSrc) {
+        pendingNativeSeekTimeRef.current = resumeAt;
+        pendingSeekRef.current = true;
+        seekGraceUntilRef.current = Date.now() + 3000;
         video.load();
         if (deck.isPlaying) {
           audioEngine.attachDeckVideo(deckId, video);
@@ -603,55 +640,139 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
 
   const scrubToTime = (nextTime: number) => {
     const maxDur = Math.max(knownDurationRef.current, deck.duration);
-    const clamped = maxDur > 0 ? Math.max(0, Math.min(maxDur, nextTime)) : Math.max(0, nextTime);
+    const clamped =
+      maxDur > 0 ? Math.max(0, Math.min(maxDur, nextTime)) : Math.max(0, nextTime);
+    if (seekTimerRef.current) {
+      window.clearTimeout(seekTimerRef.current);
+      seekTimerRef.current = null;
+    }
+
     if (deck.sourceUrl.startsWith('capture://')) {
       setDeckTime(deckId, clamped);
-      if (seekTimerRef.current) window.clearTimeout(seekTimerRef.current);
       seekTimerRef.current = window.setTimeout(() => {
+        seekTimerRef.current = null;
         void window.luminaAPI?.controlWebpageCapture(deckId, 'seek', clamped);
       }, 160);
       return;
     }
 
     const v = videoRef.current;
-    if (isServerSeekable && v) {
+    if (!v) {
       setDeckTime(deckId, clamped);
-      pendingSeekRef.current = true;
-      seekGraceUntilRef.current = Date.now() + 2500;
-      const rel = clamped - seekOffsetRef.current;
-      let inBuffer = false;
-      for (let i = 0; i < v.buffered.length; i++) {
-        if (rel >= v.buffered.start(i) && rel <= v.buffered.end(i)) {
-          inBuffer = true;
-          break;
-        }
-      }
-      if (inBuffer && rel >= 0) {
-        v.currentTime = rel;
-        pendingSeekRef.current = false;
-        return;
-      }
-
-      if (seekTimerRef.current) window.clearTimeout(seekTimerRef.current);
-      seekTimerRef.current = window.setTimeout(() => {
-        const video = videoRef.current;
-        if (!video) return;
-        const baseUrl = deck.sourceUrl.replace(/&start=[^&]*/i, '');
-        seekOffsetRef.current = clamped;
-        seekGraceUntilRef.current = Date.now() + 2500;
-        video.src = `${baseUrl}&start=${clamped.toFixed(2)}`;
-        video.load();
-        if (deck.isPlaying) {
-          video.play().catch(() => {});
-        }
-      }, 220);
       return;
     }
 
-    if (v) {
-      v.currentTime = clamped;
+    // 1. Native full-range MP4/WebM (local files OR DASH streams upgraded to SSD /mux-cache):
+    //    Always seek via native HTTP 206 byte ranges — instant, zero FFmpeg reload, never snaps to 0:00.
+    if (!isServerSeekable || isNativeCachedRef.current) {
+      setDeckTime(deckId, clamped);
+      pendingSeekRef.current = true;
+      seekGraceUntilRef.current = Date.now() + 2000;
+
+      // If still waiting for initial /mux-cache metadata after upgrading, just update the target time
+      if (isNativeCachedRef.current && pendingNativeSeekTimeRef.current !== null) {
+        pendingNativeSeekTimeRef.current = clamped;
+        return;
+      }
+
+      const applyNativeSeek = () => {
+        const video = videoRef.current;
+        if (!video) return;
+        const safeMax =
+          Number.isFinite(video.duration) && video.duration > 0
+            ? Math.max(0, video.duration - 0.05)
+            : clamped;
+        const target = Math.min(clamped, safeMax);
+        try {
+          video.currentTime = target;
+        } catch {
+          // Ignore transient InvalidStateError while loading
+        }
+      };
+
+      // Remote /proxy streams debounce Range seeks lightly so rapid dragging never floods the CDN
+      if (deck.sourceUrl.includes('/proxy?')) {
+        seekTimerRef.current = window.setTimeout(() => {
+          seekTimerRef.current = null;
+          applyNativeSeek();
+        }, 120);
+      } else {
+        applyNativeSeek();
+      }
+      return;
     }
+
+    // 2. Server-seekable fMP4 streams (/mux DASH before SSD cache completes, or local MKV/AVI remux):
+    //    NEVER call `v.currentTime = rel` on an unseekable `200 OK` fragmented MP4 (even if `v.buffered`
+    //    looks populated — Chromium snaps `v.currentTime` straight back to 0:00!).
+    //    Instead, check once if the background SSD MP4 cache is now ready and upgrade to native `/mux-cache`;
+    //    otherwise perform a clean debounced server-side FFmpeg seek with a monotonic `&seq=` token.
     setDeckTime(deckId, clamped);
+    pendingSeekRef.current = true;
+    seekGraceUntilRef.current = Date.now() + 4500;
+    const reqSeq = ++seekSeqRef.current;
+    const capturedSourceUrl = deck.sourceUrl;
+    const capturedIsPlaying = deck.isPlaying;
+
+    seekTimerRef.current = window.setTimeout(() => {
+      seekTimerRef.current = null;
+      void (async () => {
+        if (reqSeq !== seekSeqRef.current) return;
+        const video = videoRef.current;
+        if (!video) return;
+
+        // Upgrade `/mux?id=...` to native 206 byte-range `/mux-cache?id=...` as soon as SSD cache is ready!
+        if (capturedSourceUrl.includes('/mux?')) {
+          try {
+            const parsed = new URL(capturedSourceUrl);
+            const id = parsed.searchParams.get('id');
+            if (id) {
+              const statusUrl = `${parsed.origin}/mux-status?id=${encodeURIComponent(id)}`;
+              const resp = await fetch(statusUrl, { cache: 'no-store' });
+              if (reqSeq !== seekSeqRef.current) return;
+              if (resp.ok) {
+                const info = (await resp.json()) as {
+                  cacheReady?: boolean;
+                  cacheUrl?: string | null;
+                };
+                if (info.cacheReady && info.cacheUrl) {
+                  isNativeCachedRef.current = true;
+                  seekOffsetRef.current = 0;
+                  pendingNativeSeekTimeRef.current = clamped;
+                  pendingSeekRef.current = true;
+                  seekGraceUntilRef.current = Date.now() + 3000;
+                  video.src = info.cacheUrl;
+                  video.load();
+                  if (capturedIsPlaying) {
+                    audioEngine.attachDeckVideo(deckId, video);
+                    void audioEngine.resume();
+                    video.play().catch(() => {});
+                  }
+                  return;
+                }
+              }
+            }
+          } catch {
+            // Fall through to FFmpeg server seek if status check fails
+          }
+        }
+
+        if (reqSeq !== seekSeqRef.current) return;
+        const baseUrl = capturedSourceUrl
+          .replace(/&start=[^&]*/i, '')
+          .replace(/&seq=[^&]*/i, '');
+        seekOffsetRef.current = clamped;
+        pendingSeekRef.current = true;
+        seekGraceUntilRef.current = Date.now() + 4500;
+        video.src = `${baseUrl}&start=${clamped.toFixed(2)}&seq=${reqSeq}`;
+        video.load();
+        if (capturedIsPlaying) {
+          audioEngine.attachDeckVideo(deckId, video);
+          void audioEngine.resume();
+          video.play().catch(() => {});
+        }
+      })();
+    }, 180);
   };
   scrubToTimeRef.current = scrubToTime;
 
@@ -696,6 +817,15 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
 
   const handleEject = () => {
     resolveSeqRef.current++;
+    seekSeqRef.current++;
+    if (seekTimerRef.current) {
+      window.clearTimeout(seekTimerRef.current);
+      seekTimerRef.current = null;
+    }
+    isNativeCachedRef.current = false;
+    pendingNativeSeekTimeRef.current = null;
+    pendingSeekRef.current = false;
+    isScrubbingRef.current = false;
     setLoadError(null);
     originalOnlineUrlRef.current = null;
     recoveryAttemptRef.current = 0;
@@ -794,6 +924,19 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
           preload="auto"
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
+            if (pendingNativeSeekTimeRef.current !== null) {
+              const target = pendingNativeSeekTimeRef.current;
+              pendingNativeSeekTimeRef.current = null;
+              const safeMax =
+                Number.isFinite(v.duration) && v.duration > 0
+                  ? Math.max(0, v.duration - 0.05)
+                  : target;
+              try {
+                v.currentTime = Math.min(target, safeMax);
+              } catch {
+                // Ignore
+              }
+            }
             const reportedDur =
               Number.isFinite(v.duration) && v.duration > 0
                 ? seekOffsetRef.current + v.duration
@@ -807,6 +950,21 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
               void audioEngine.resume();
               v.play().catch(() => {});
             }
+          }}
+          onSeeked={(e) => {
+            if (
+              pendingNativeSeekTimeRef.current !== null ||
+              seekTimerRef.current !== null
+            ) {
+              return;
+            }
+            pendingSeekRef.current = false;
+            if (isScrubbingRef.current) return;
+            const v = e.currentTarget;
+            const absTime = seekOffsetRef.current + v.currentTime;
+            lastTimeEmitMsRef.current = performance.now();
+            lastEmittedTimeRef.current = absTime;
+            setDeckTime(deckId, absTime);
           }}
           onLoadedData={(e) => {
             clearStallTimer();
@@ -830,6 +988,9 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
             clearStallTimer();
             setLoadError(null);
             recoveryAttemptRef.current = 0;
+            if (pendingNativeSeekTimeRef.current === null && !seekTimerRef.current) {
+              pendingSeekRef.current = false;
+            }
           }}
           onWaiting={() => {
             scheduleStallRecovery();
@@ -842,15 +1003,12 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
             clearStallTimer();
             if (isScrubbingRef.current) return;
             const v = e.currentTarget;
-            // Hold slider at target time while server-side FFmpeg seek is connecting
+            // Hold slider at target time while server-side FFmpeg seek or native /mux-cache upgrade is connecting
             if (pendingSeekRef.current) {
-              if (v.currentTime > 0.25 && Date.now() > seekGraceUntilRef.current - 2200) {
-                pendingSeekRef.current = false;
-              } else if (Date.now() < seekGraceUntilRef.current) {
+              if (Date.now() < seekGraceUntilRef.current) {
                 return;
-              } else {
-                pendingSeekRef.current = false;
               }
+              pendingSeekRef.current = false;
             }
             const reportedDur =
               Number.isFinite(v.duration) && v.duration > 0
@@ -876,9 +1034,16 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
             setDeckTime(deckId, absTime, bestDur);
           }}
           onEnded={(e) => {
-            if (isServerSeekable && deck.isLooping && seekOffsetRef.current > 0) {
+            if (
+              isServerSeekable &&
+              !isNativeCachedRef.current &&
+              deck.isLooping &&
+              seekOffsetRef.current > 0
+            ) {
               const video = e.currentTarget;
-              const baseUrl = deck.sourceUrl.replace(/&start=[^&]*/i, '');
+              const baseUrl = deck.sourceUrl
+                .replace(/&start=[^&]*/i, '')
+                .replace(/&seq=[^&]*/i, '');
               seekOffsetRef.current = 0;
               video.src = baseUrl;
               video.load();
@@ -1197,6 +1362,12 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
               isScrubbingRef.current = true;
             }}
             onPointerUp={() => {
+              isScrubbingRef.current = false;
+            }}
+            onPointerCancel={() => {
+              isScrubbingRef.current = false;
+            }}
+            onBlur={() => {
               isScrubbingRef.current = false;
             }}
             onChange={handleScrub}
