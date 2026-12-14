@@ -17,6 +17,9 @@
   - **30fps 固定ペーシング＆外部出力 GPU H.264 最適化**：144/165Hz の高リフレッシュレート画面で 77〜80fps まで過剰描画されていた問題を解消し、アニメ・MV ソースに合わせた **位相ロック 30fps 固定**（`1080p30` / `720p30`）へ統一。さらに外部出力（WebRTC ループバック）を 60fps 25Mbps ソフトウェア VP8 から **30fps・12Mbps・GPU ハードウェア H.264 優先（NVENC / QuickSync / AMF）** へ刷新し、すりガラス上の常時パルスアニメーションも撤去してデュアルモニター時のコマ落ちを大幅に低減。
   - **`TrackSenseManager` の購読リーク修正**：`request-sync` および `emit()` 内で `useVJStore.subscribe()` が重複登録されリスナーが指数増殖していた重大不具合を修正。
   - **定常再生中の UI／音声負荷削減**：`MasterConsole`・`MasterMonitor`・`TopToolbar`・`DeckPanel`・`audioEngine` の不要な高頻度再描画と重複パラメータ設定を整理。ローカル配信サーバーに TCP `setNoDelay(true)`・256KB ストリームバッファ・DASH `-thread_queue_size 1024` を適用。
+- **アニソン検索の記号正規化・静止画 Topic 除外・公式アニメ PV 補完を強化**：
+  - `NFKC` 正規化＋`* / ＊ / + / × / &` 等の記号除去を追加し、`ひめごと*クライシスターズ`（半角）と公式動画の `ひめごと＊クライシスターズ`（全角）の不一致で公式ノンクレジット映像が弾かれる不具合を解消。
+  - 静止画ジャケットのみの YouTube 自動生成 `- Topic` チャンネルを公式扱い＆通常一覧から除外し、さらに音ゲー（osu! / ADOFAI）やマイクラ音符ブロック等をフィルタ。アニメ映像候補が少ない場合は公式 TV アニメ PV（PV第1弾/第2弾 等）を自動補完。
 - **シークバーの0:00巻き戻り修正＆超高速シーク対応**：
   - 未キャッシュの分割 MP4（`/mux`）で `v.buffered` をシーク可能と誤判定していた問題を解消し、FFmpeg の `-probesize 256k -analyzeduration 200000 -fflags +nobuffer`・AAC `-c:a copy`・マウスを離した瞬間 0ms 反映によりキャッシュ完了前のシーク待ち時間も大幅短縮。
   - 裏 SSD キャッシュを 1.2 秒後から低優先度で開始し、完了後は非出力中デッキを裏で無瞬断にネイティブ HTTP 206 `/mux-cache` へ自動昇格（本番出力中は初回シーク／ループ時に昇格）することで、何度ドラッグしても `< 50ms` で瞬時追従＆0:00 リセット無しを実現。
@@ -39,6 +42,9 @@
   - **锁定 30fps 相位稳帧 + 外接大屏 GPU 硬件 H.264 编码**：修复 144/165Hz 高刷屏渲染跑到 77–80fps 的问题，改为精准相位锁定 **30fps**（`1080p30` / `720p30`），GPU 填充与采集负载直降 60%+；外接大屏 WebRTC 回环从 60fps 25Mbps CPU 软编 VP8 升级为 **30fps / 12Mbps / 优先 GPU 硬件 H.264 编码**（`NVENC` / `QuickSync` / `AMF`），并移除磨砂玻璃上的常驻 CSS 脉冲动画避免高刷重绘，彻底解决双屏投屏掉帧。
   - **修复 `TrackSenseManager` 隐藏监听器泄漏**：修复 `request-sync` 与 `emit()` 内重复调用 `useVJStore.subscribe()` 导致 Zustand 订阅器指数级暴涨的严重性能 Bug。
   - **清理稳态播放冗余开销**：优化 `MasterConsole` / `MasterMonitor` / `TopToolbar` / `DeckPanel` / `audioEngine` 消除无意义高频 React 重渲染与冗余 Web Audio 参数写入；本地媒体服务器启用 TCP `setNoDelay(true)`、256KB 流缓冲及 DASH `-thread_queue_size 1024`。
+- **修复特殊符号全半角差异导致搜不到原动画 OP/ED，并彻底清理静止封面 `- Topic` 音频轨**：
+  - `stripDecorativeSymbols` 新增 `NFKC` 归一化并剥离 `* / ＊ / + / × / &` 等符号，彻底解决类似 `ひめごと*クライシスターズ`（半角）与官方标题 `ひめごと＊クライシスターズ`（全角）不匹配导致漏掉官方无字幕 ED 的问题。
+  - 不再把 YouTube 自动生成的静态专辑封面 `- Topic` 音频频道标为「公式」或占满推荐位（仅当全网无任何视频时兜底 1 条），顺带过滤 `osu!` / `ADOFAI` / 我的世界音符盒 / 动漫音乐推荐等非动画画面视频；并在动画画面较少时自动补充版权方官方 TV 动画 PV（如 PV 第 1 弹 / 第 2 弹）。
 - **修复多次拖动进度条弹回 `0:00` 并大幅提速拖动加载**：
   - 禁止对不可随机跳转的分片 MP4 误写 `v.currentTime`；新增松手 **0ms 立即提交**、FFmpeg 极速起播（`-probesize 256k -analyzeduration 200000 -fflags +nobuffer`）与 AAC `-c:a copy` 零重编码，缓存完成前拖动耗时直降 60%+。
   - 后台低优先级 SSD 缓存提前至 1.2s 启动，新增 `/mux-status` + `/mux-cache` 原生 HTTP `206` 字节范围直读，且对未在主输出显示的待机轨道**自动零闪烁后台预升级**（在播轨道则于首次拖动/循环时升级），之后任意高频拖动 `< 50ms` 瞬跳、绝不回 `0:00`。

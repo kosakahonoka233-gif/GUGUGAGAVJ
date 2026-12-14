@@ -42,7 +42,7 @@ const AI_TAG_REGEX =
 // Hard-exclude fan covers, band/instrument play-throughs, VTuber covers/clips, bootleg remixes, rhythm-game charts,
 // piano/sheet tutorials, wotagei/dance covers, hand-drawn (手书/手書/描いてみた), reactions, MMD, karaoke, compilations, CMs
 const FAN_COVER_OR_AUDIO_REGEX =
-  /\b(?:bass|guitar|drum|piano|violin|cello|flute|trumpet|sax|ukulele|acoustic|band|vocal|english|spanish|russian|french|german|italian|portuguese|indonesian|thai|vietnamese|korean|metal|rock|jazz|lofi|lo-fi|orchestral|synth|chiptune|8-?bit|fingerstyle|a\s*capp?ella)\s*(?:cover|version|ver\.?|fandub|dub|arrangement|tutorial)\b|\b(?:fandub|cover\s+by|covered\s+by|synthesia|karaoke|ktv|off\s*vocal|instrumental|music\s*box|nightcore|slowed|reverb|bootleg|remix|mashup|sped\s*up|eurobeat|hardstyle|guitar\s*tab|bass\s*tab|sheet\s*music|piano\s*sheets?|master\s+ap|1\s*hour|10\s*hours|romanji\s*lyrics|romaji\s*lyrics|color\s*coded\s*lyrics|kan\/rom\/eng|eng\s*trans|no\s*music\s*no\s*life|unboxing|reaction|gameplay|all\s*perfect|full\s*combo|mmd|utau|synthesizer\s*v|cevio|tv\s*spot|crossfade|medley|8-?bit|chiptune|vtuber|hololive|nijisanji|maimai|chunithm|arcaea|phigros|cytus|dtxmania|clone\s*hero|livehouse|\(drums\)|\(guitar\)|\(bass\)|pellek|raon\s*lee|leeandlie|amalee|animenz|theishter|fonzi\s*m|anime\s*on\s*piano)\b|(?:^|[\s【\[(\/_\-「『（」』）])(?:cm|midi|15秒cm|30秒cm|15秒\s*ver\.?|30秒\s*ver\.?|60秒\s*ver\.?)(?:[\s】\])\/_\-」』）「『（]|$)|(?:\s|\/)tab$|弾いてみた|弾いてみました|叩いてみた|叩いてみました|歌ってみた|歌ってみました|歌って|歌った|吹いてみた|吹いてみました|踊ってみた|踊ってみました|描いてみた|描いてみました|演奏してみた|演奏してみました|振り付け|ヲタ芸|wota艺|编舞|翻跳|宅舞|バンドで|描いた|手書|手书|手绘|手描|手描き|弾き語り|カバー|アカペラ|吹奏楽|オルゴール|ピアノ|ベース\s*演奏|コラボ歌唱|フル尺歌唱|クロスフェード|メドレー|ニコカラ|にこから|カラオケ|卡拉ok|纯k|投屏|跟唱|音mad|松岡修造|歌枠|初見|初见|リアクション|感想|比較|对比|並べて|side\s*by\s*side|試聴|试听|全季|合集|全集|まとめ|全op|全ed|8bit版|弹唱|翻唱|翻奏|翻弹|翻吹|合奏|合唱|解说|吐槽|杂谈|贝斯|吉他|架子鼓|钢琴|小提琴|二胡|古筝|唢呐|口琴|指弹|纯音乐|伴奏|无损音质|附谱|乐谱|楽譜|琴谱|动态谱|光遇|重音テト|スクフェス|スクスタ|school\s*idol\s*festival|ダンスレボリューション|太鼓の達人|音ゲー|譜面|谱面|舞萌|紫谱|白谱|红谱|音游|中二节奏|切り抜き|切抜き|ホロライブ|にじさんじ|全部俺|フラゲ|開封/i;
+  /\b(?:bass|guitar|drum|piano|violin|cello|flute|trumpet|sax|ukulele|acoustic|band|vocal|english|spanish|russian|french|german|italian|portuguese|indonesian|thai|vietnamese|korean|metal|rock|jazz|lofi|lo-fi|orchestral|synth|chiptune|8-?bit|fingerstyle|a\s*capp?ella)\s*(?:cover|version|ver\.?|fandub|dub|arrangement|tutorial)\b|\b(?:fandub|cover\s+by|covered\s+by|synthesia|karaoke|ktv|off\s*vocal|instrumental|music\s*box|nightcore|slowed|reverb|bootleg|remix|mashup|sped\s*up|eurobeat|hardstyle|guitar\s*tab|bass\s*tab|sheet\s*music|piano\s*sheets?|master\s+ap|1\s*hour|10\s*hours|romanji\s*lyrics|romaji\s*lyrics|color\s*coded\s*lyrics|kan\/rom\/eng|eng\s*trans|no\s*music\s*no\s*life|unboxing|reaction|gameplay|all\s*perfect|full\s*combo|mmd|utau|synthesizer\s*v|cevio|tv\s*spot|crossfade|medley|8-?bit|chiptune|vtuber|hololive|nijisanji|maimai|chunithm|arcaea|phigros|cytus|dtxmania|clone\s*hero|livehouse|\(drums\)|\(guitar\)|\(bass\)|pellek|raon\s*lee|leeandlie|amalee|animenz|theishter|fonzi\s*m|anime\s*on\s*piano)\b|(?:^|[\s【\[(\/_\-「『（」』）])(?:cm|midi|15秒cm|30秒cm|15秒\s*ver\.?|30秒\s*ver\.?|60秒\s*ver\.?)(?:[\s】\])\/_\-」』）「『（]|$)|(?:\s|\/)tab$|弾いてみた|弾いてみました|叩いてみた|叩いてみました|歌ってみた|歌ってみました|歌って|歌った|吹いてみた|吹いてみました|踊ってみた|踊ってみました|描いてみた|描いてみました|演奏してみた|演奏してみました|振り付け|ヲタ芸|wota艺|编舞|翻跳|宅舞|バンドで|描いた|手書|手书|手绘|手描|手描き|弾き語り|カバー|アカペラ|吹奏楽|オルゴール|ピアノ|ベース\s*演奏|コラボ歌唱|フル尺歌唱|クロスフェード|メドレー|ニコカラ|にこから|カラオケ|卡拉ok|纯k|投屏|跟唱|音mad|松岡修造|歌枠|初見|初见|リアクション|感想|比較|对比|並べて|side\s*by\s*side|試聴|试听|全季|合集|全集|まとめ|全op|全ed|8bit版|弹唱|翻唱|翻奏|翻弹|翻吹|合奏|合唱|解说|吐槽|杂谈|贝斯|吉他|架子鼓|钢琴|小提琴|二胡|古筝|唢呐|口琴|指弹|纯音乐|伴奏|无损音质|附谱|乐谱|楽譜|琴谱|动态谱|光遇|重音テト|スクフェス|スクスタ|school\s*idol\s*festival|ダンスレボリューション|太鼓の達人|音ゲー|譜面|谱面|舞萌|紫谱|白谱|红谱|音游|中二节奏|切り抜き|切抜き|ホロライブ|にじさんじ|全部俺|フラゲ|開封|动漫音乐推荐|动画音乐推荐|歌曲推荐|音乐推荐|滚动歌词|逐拍发音|角色分配|原声带|恐怖规则怪谈|音符盒|红石音乐|我的世界|冰与火|自制谱|\b(?:adofai|osu!?|minecraft)\b/i;
 
 const UNOFFICIAL_OR_FAKE_REGEX =
   /非公式|非官方|ファンメイド|\b(?:unofficial|fan-?made|fake\s*(?:op|ed|opening|ending|pv|trailer))\b/i;
@@ -57,15 +57,16 @@ function decodeHtmlEntities(text: string): string {
 }
 
 /**
- * Strips decorative Unicode symbols (☆ ★ ♪ ♫ ♡ ! ? ～ ・ etc.) that break YouTube/Bilibili
- * search queries and title matching on Anisongs like "いぇす!ゆゆゆ☆ゆるゆり♪♪ 七森中☆ごらく部".
- * Drops English possessive "'s" cleanly ("Petit Rabbit's" -> "Petit Rabbit") so Wikipedia & YT search stay exact.
+ * Strips decorative Unicode symbols (☆ ★ ♪ * ＊ + × & ! ? ～ ・ etc.) that break YouTube/Bilibili
+ * search queries and title matching on Anisongs like "いぇす!ゆゆゆ☆ゆるゆり♪♪" or "ひめごと*クライシスターズ" vs "ひめごと＊クライシスターズ".
+ * Applies NFKC first so full-width/half-width ASCII & Katakana always match identically.
  */
 function stripDecorativeSymbols(text: string): string {
   return decodeHtmlEntities(text)
+    .normalize('NFKC')
     .replace(/([a-zA-Z])['’]s\b/gi, '$1')
     .replace(
-      /[☆★♪♫♬♩♡♥❤❥❣✦✧✨❀✿❁⚡☀☁☂☃・･·•※†‡○●◎◇◆□■△▲▽▼→←↑↓↔⇒⇐⇔!！?？~～〜,，.。:：;；\/／\\|｜'"“”‘’\(\)（）\[\]【】「」『』《》〈〉\-–—_]+/g,
+      /[☆★♪♫♬♩♡♥❤❥❣✦✧✨❀✿❁⚡☀☁☂☃・･·•※†‡○●◎◇◆□■△▲▽▼→←↑↓↔⇒⇐⇔*＊+＋×÷=＝#＃@＠%％&＆∞°^＾`´!！?？~～〜,，.。:：;；\/／\\|｜'"“”‘’\(\)（）\[\]【】「」『』《》〈〉\-–—_]+/g,
       ' '
     )
     .replace(/\s+/g, ' ')
@@ -1363,18 +1364,21 @@ function scoreAnisongCandidate(
   const artistNorm = stripDecorativeSymbols(artist).toLowerCase();
   const artistEnNorm = stripDecorativeSymbols(artistEn).toLowerCase();
   const channelNorm = stripDecorativeSymbols(channel).toLowerCase();
+  const isTopicChannel = /\s-\s*Topic$/i.test(channel.trim());
   const matchesArtistName = (a: string) =>
     a.length >= 3 &&
+    !isTopicChannel &&
     (channelNorm === a ||
       channelNorm.startsWith(`${a} and `) ||
-      channelNorm === `${a} topic` ||
       channelNorm === `${a} official` ||
       channelNorm === `${a} official youtube channel` ||
       channelNorm === `${a}公式`);
   const artistMatchChannel = matchesArtistName(artistNorm) || matchesArtistName(artistEnNorm);
-  // Official badge ONLY if the uploader channel itself is an official publisher/artist channel
+  // Official badge ONLY if the uploader channel itself is an official publisher/artist video channel
+  // (NEVER grant "公式" to auto-generated YouTube "- Topic" static album-cover audio tracks!)
   const isOfficial =
     !isUnofficial &&
+    !isTopicChannel &&
     (OFFICIAL_CHANNEL_REGEX.test(channel) || artistMatchChannel);
   const is25D = LIVE_25D_FRANCHISE_REGEX.test(
     `${songTitle} ${artist} ${artistEn} ${contextTokens.join(' ')} ${text}`
@@ -1507,14 +1511,20 @@ function scoreAnisongCandidate(
     score += 48;
   }
 
-  // Demote static album-art audio tracks (- Topic / Disc1 M01 / solo character versions) below animated VJ videos
+  // Hard-demote static album-art audio tracks (- Topic / Disc1 M01 / Hi-Res audio rips) below animated VJ videos
   if (isTopicOrStaticAudio) {
-    score -= 95;
+    score -= 220;
   }
 
-  // Demote pure lyric videos that slipped through
-  if (/\blyrics?\b|歌詞|歌词/i.test(title) && !isOfficial && !isCreditless) {
-    score -= 85;
+  // Demote pure lyric / full-length static-wallpaper fan uploads
+  if (
+    (/\blyrics?\b|歌詞|歌词|中日字幕|完整版/i.test(title) || /\bfull\b/i.test(title)) &&
+    !isOfficial &&
+    !isCreditless &&
+    !isLive &&
+    duration > 150
+  ) {
+    score -= 90;
   }
 
   // Real Anime OP/ED animations are TV-size (~1:20 - 1:50).
@@ -2123,6 +2133,7 @@ export async function searchAnisongVideos(
 
   const seen = new Set<string>();
   const candidates: AnisongVideoCandidate[] = [];
+  const topicFallbacks: AnisongVideoCandidate[] = [];
 
   for (const entry of [...ytPureOp, ...ytAnimeOpRes, ...ytThird]) {
     const id = entry.id;
@@ -2150,7 +2161,7 @@ export async function searchAnisongVideos(
       tieUp.artistEn
     );
     if (!isRelated) continue;
-    candidates.push({
+    const cand: AnisongVideoCandidate = {
       id: `yt:${id}`,
       title: vidTitle,
       url,
@@ -2161,7 +2172,14 @@ export async function searchAnisongVideos(
       tier,
       isOfficial,
       score,
-    });
+    };
+    // Keep auto-generated YouTube "- Topic" static album-art audio tracks OUT of normal VJ results
+    // (only fall back to at most 1 Topic track if zero animated/video candidates exist at all!)
+    if (/\s-\s*Topic$/i.test(channel.trim())) {
+      topicFallbacks.push(cand);
+      continue;
+    }
+    candidates.push(cand);
   }
 
   for (const item of [...biliSecond, ...biliDirectOp]) {
@@ -2351,8 +2369,83 @@ export async function searchAnisongVideos(
     }
   }
 
+  // Stage 2B: Official Anime PV Visual Supplement
+  // For VJing (especially when only 1-2 animated videos matched, or for insert/character songs),
+  // fetch genuine official TV Anime PVs (PV第1弾 / PV第2弾 / 本PV) from official publisher channels
+  // so VJs always have clean animated footage from the exact anime instead of static album art!
+  const animatedVisualCount = candidates.filter(
+    (c) =>
+      c.score >= 0 &&
+      (c.tier === 'NCOP/NCED' ||
+        c.tier === 'LIVE' ||
+        c.tier === 'PV' ||
+        (c.tier === 'OP/ED' && (c.isOfficial || (c.duration >= 72 && c.duration <= 135))))
+  ).length;
+
+  if (workPart && animatedVisualCount < 4) {
+    const ytPvQuery = `${workPart} ${seasonTagJp} TVアニメ PV`.replace(/\s+/g, ' ').trim();
+    const ytPvEntries = await runYtSearch(ytPvQuery, 8, cookieAuth);
+    const NON_ANIME_PV_REGEX =
+      /コミックス|コミック|漫画|マンガ|単行本|発売記念|小説|ラノベ|原作|blu-?ray|dvd|\bbd\b|グッズ|フィギュア|コラボ|カフェ|ゲーム|アプリ|パチンコ|スロット|番宣|web予告|次回予告|第\d+話|話予告|cm\d*秒|\d+秒/i;
+    const animeCompact = stripDecorativeSymbols(workPart).replace(/\s+/g, '').toLowerCase();
+
+    let addedPvs = 0;
+    for (const entry of ytPvEntries) {
+      if (addedPvs >= 3) break;
+      const id = entry.id;
+      if (!id || seen.has(`yt:${id}`)) continue;
+      seen.add(`yt:${id}`);
+
+      const vidTitle = decodeHtmlEntities(entry.title ?? 'Untitled');
+      const channel = entry.channel ?? entry.uploader ?? '';
+      const duration = Number(entry.duration ?? 0);
+      if (duration < 40 || duration > 240) continue;
+      if (/\s-\s*Topic$/i.test(channel.trim())) continue;
+      if (isExcludedVideo(vidTitle, channel, '', primaryArtist)) continue;
+      if (NON_ANIME_PV_REGEX.test(vidTitle)) continue;
+
+      const isOfficialPub =
+        !UNOFFICIAL_OR_FAKE_REGEX.test(`${vidTitle} ${channel}`) &&
+        OFFICIAL_CHANNEL_REGEX.test(channel);
+      if (!isOfficialPub) continue;
+
+      const titleCompact = stripDecorativeSymbols(vidTitle).replace(/\s+/g, '').toLowerCase();
+      if (animeCompact.length >= 2 && !titleCompact.includes(animeCompact)) continue;
+      if (!/\bpv\b|ティザー|トレーラー|trailer|プロモーション/i.test(vidTitle)) continue;
+
+      const vidSeason = detectExplicitSeasonFromTitle(vidTitle);
+      if (
+        tieUp.expectedSeason > 0 &&
+        vidSeason > 0 &&
+        vidSeason !== tieUp.expectedSeason
+      ) {
+        continue;
+      }
+
+      candidates.push({
+        id: `yt:${id}`,
+        title: vidTitle,
+        url: entry.webpage_url ?? `https://www.youtube.com/watch?v=${id}`,
+        thumbnail: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+        duration,
+        channel,
+        platform: 'youtube',
+        tier: 'PV',
+        isOfficial: true,
+        score: 380 - addedPvs * 8,
+      });
+      addedPvs++;
+    }
+  }
+
   // Drop completely unrelated videos (negative score = neither song title nor anime/artist matched)
-  const validCandidates = candidates.filter((c) => c.score >= 0);
+  let validCandidates = candidates.filter((c) => c.score >= 0);
+
+  // Only if ZERO real videos were found anywhere, fall back to at most 1 Topic track
+  if (validCandidates.length === 0 && topicFallbacks.length > 0) {
+    topicFallbacks.sort((a, b) => b.score - a.score);
+    validCandidates = [topicFallbacks[0]];
+  }
 
   // Balanced 5 YouTube + 5 Bilibili quota, then final ranking strictly by content score (platform-agnostic)
   const ytRanked = validCandidates
