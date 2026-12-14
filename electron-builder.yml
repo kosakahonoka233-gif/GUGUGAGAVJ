@@ -42,12 +42,21 @@ nsis:
   createDesktopShortcut: true
 
 mac:
+  icon: build/icon.icns
   category: public.app-category.video
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extendInfo:
+    NSMicrophoneUsageDescription: "GUGUGAGAVJ uses your microphone for live Anisong Shazam song recognition."
+    NSLocalNetworkUsageDescription: "GUGUGAGAVJ uses local network access to connect to Pioneer DJ / AlphaTheta Pro DJ Link."
   target:
     - target: dmg
       arch:
         - arm64
-        - x64
+    - target: zip
+      arch:
+        - arm64
 
 linux:
   category: AudioVideo

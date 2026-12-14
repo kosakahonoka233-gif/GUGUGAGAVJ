@@ -16,6 +16,55 @@ type SyncSignal =
   | { type: 'ice'; candidate: RTCIceCandidateInit }
   | { type: 'close' };
 
+/**
+ * Patches localhost WebRTC SDP so Chromium's Google Congestion Controller (GCC) starts
+ * immediately at near-lossless local loopback bitrate (instead of ramping up from 300 kbps
+ * and blurring/downscaling 1080p anime line-art on the external output monitor!).
+ */
+function boostLoopbackSdpBitrate(
+  sdp: string | undefined,
+  minKbps: number,
+  startKbps: number,
+  maxKbps: number
+): string {
+  if (!sdp) return '';
+  const lines = sdp.split('\r\n');
+  const out: string[] = [];
+  let inVideo = false;
+  let injectedBandwidth = false;
+
+  for (const line of lines) {
+    if (line.startsWith('m=')) {
+      inVideo = line.startsWith('m=video');
+      injectedBandwidth = false;
+      out.push(line);
+      continue;
+    }
+
+    if (inVideo && line.startsWith('c=') && !injectedBandwidth) {
+      out.push(line);
+      out.push(`b=AS:${maxKbps}`);
+      out.push(`b=TIAS:${maxKbps * 1000}`);
+      injectedBandwidth = true;
+      continue;
+    }
+
+    if (inVideo && line.startsWith('a=fmtp:')) {
+      const cleaned = line
+        .replace(/;?x-google-(?:min|start|max)-bitrate=\d+/gi, '')
+        .trim();
+      const sep = cleaned.includes('=') ? ';' : ' ';
+      out.push(
+        `${cleaned}${sep}x-google-min-bitrate=${minKbps};x-google-start-bitrate=${startKbps};x-google-max-bitrate=${maxKbps}`
+      );
+      continue;
+    }
+
+    out.push(line);
+  }
+  return out.join('\r\n');
+}
+
 export class OutputBroadcaster {
   private canvas: HTMLCanvasElement;
   private channel: BroadcastChannel;
@@ -36,7 +85,17 @@ export class OutputBroadcaster {
     if (msg.type === 'receiver-ready') {
       await this.startSession();
     } else if (msg.type === 'answer' && this.pc) {
-      await this.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+      const is720p = this.canvas.width <= 1280;
+      const boostedAnswer: RTCSessionDescriptionInit = {
+        type: msg.sdp.type,
+        sdp: boostLoopbackSdpBitrate(
+          msg.sdp.sdp,
+          is720p ? 10000 : 18000,
+          is720p ? 14000 : 24000,
+          is720p ? 20000 : 35000
+        ),
+      };
+      await this.pc.setRemoteDescription(new RTCSessionDescription(boostedAnswer));
     } else if (msg.type === 'ice' && this.pc) {
       try {
         await this.pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
@@ -78,7 +137,9 @@ export class OutputBroadcaster {
 
     for (const track of this.stream.getTracks()) {
       if (track.kind === 'video') {
-        track.contentHint = 'motion';
+        // 'detail' tells Chromium WebRTC to preserve razor-sharp 1080p anime line-art & text
+        // instead of aggressively softening or downscaling resolution.
+        track.contentHint = 'detail';
       }
       const sender = this.pc.addTrack(track, this.stream);
       if (track.kind === 'video') {
@@ -86,11 +147,13 @@ export class OutputBroadcaster {
         if (!params.encodings || params.encodings.length === 0) {
           params.encodings = [{}];
         }
-        // Crisp, low-overhead loopback bitrate tuned for 30fps projection (avoids 1080p60 25Mbps CPU spikes)
+        // Near-lossless localhost loopback bitrate at locked 30fps with STRICT full-resolution preservation
+        // (prevents WebRTC from silently downscaling 1080p -> 540p/720p on the external display!)
         const is720p = this.canvas.width <= 1280;
-        params.encodings[0].maxBitrate = is720p ? 6_000_000 : 12_000_000;
+        params.encodings[0].maxBitrate = is720p ? 18_000_000 : 35_000_000;
         params.encodings[0].maxFramerate = this.fps;
-        params.degradationPreference = 'maintain-framerate';
+        params.encodings[0].scaleResolutionDownBy = 1.0;
+        params.degradationPreference = 'maintain-resolution';
         await sender.setParameters(params).catch(() => {});
       }
     }
@@ -107,7 +170,17 @@ export class OutputBroadcaster {
       }
     };
 
-    const offer = await this.pc.createOffer();
+    const is720p = this.canvas.width <= 1280;
+    const rawOffer = await this.pc.createOffer();
+    const offer: RTCSessionDescriptionInit = {
+      type: rawOffer.type,
+      sdp: boostLoopbackSdpBitrate(
+        rawOffer.sdp,
+        is720p ? 10000 : 18000,
+        is720p ? 14000 : 24000,
+        is720p ? 20000 : 35000
+      ),
+    };
     await this.pc.setLocalDescription(offer);
     this.channel.postMessage({ type: 'offer', sdp: offer } satisfies SyncSignal);
   }

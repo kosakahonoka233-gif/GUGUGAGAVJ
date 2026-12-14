@@ -1,19 +1,73 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { rcedit } = require('rcedit');
 
 /**
  * electron-builder afterPack hook:
- * 1. Replaces Electron's open-source ffmpeg.dll with the Chromium 130
- *    proprietary-codec build (H.264 / HEVC / AAC / MP3) from nwjs-ffmpeg-prebuilt.
- * 2. Embeds build/icon.ico directly into GUGUGAGAVJ.exe via rcedit (works without
- *    Windows Developer Mode / winCodeSign symlink issues) and refreshes Explorer icon cache.
+ * - Windows:
+ *   1. Replaces Electron's open-source ffmpeg.dll with the Chromium 130
+ *      proprietary-codec build (H.264 / HEVC / AAC / MP3) from nwjs-ffmpeg-prebuilt.
+ *   2. Embeds build/icon.ico directly into GUGUGAGAVJ.exe via rcedit.
+ * - macOS:
+ *   1. Replaces Electron Framework's libffmpeg.dylib with proprietary H.264/AAC libffmpeg.dylib.
+ *   2. Marks bundled bin/yt-dlp & bin/shazam_recognize executable.
+ *   3. Re-signs the .app bundle ad-hoc so Apple Silicon Gatekeeper/dyld accepts the swapped dylib.
  */
 exports.default = async function afterPack(context) {
+  const projectDir = context.packager.projectDir;
+
+  if (context.electronPlatformName === 'darwin') {
+    const appPath = path.join(
+      context.appOutDir,
+      `${context.packager.appInfo.productFilename}.app`
+    );
+    const archName = context.arch === 3 ? 'arm64' : 'x64';
+    const customDylib = path.join(
+      projectDir,
+      'build',
+      `ffmpeg-mac-${archName}`,
+      'libffmpeg.dylib'
+    );
+    const targetDylib = path.join(
+      appPath,
+      'Contents',
+      'Frameworks',
+      'Electron Framework.framework',
+      'Versions',
+      'A',
+      'Libraries',
+      'libffmpeg.dylib'
+    );
+
+    if (fs.existsSync(customDylib) && fs.existsSync(targetDylib)) {
+      fs.copyFileSync(customDylib, targetDylib);
+      fs.chmodSync(targetDylib, 0o755);
+      console.log(`  • injected H.264/AAC libffmpeg.dylib (${archName}) -> ${targetDylib}`);
+    }
+
+    const binDir = path.join(appPath, 'Contents', 'Resources', 'bin');
+    for (const binName of ['yt-dlp', 'shazam_recognize']) {
+      const binPath = path.join(binDir, binName);
+      if (fs.existsSync(binPath)) {
+        fs.chmodSync(binPath, 0o755);
+        console.log(`  • chmod +x ${binPath}`);
+      }
+    }
+
+    try {
+      execFileSync('codesign', ['--force', '--deep', '--sign', '-', appPath], {
+        stdio: 'inherit',
+      });
+      console.log(`  • ad-hoc codesigned ${appPath}`);
+    } catch (err) {
+      console.warn(`  • codesign warning: ${err.message}`);
+    }
+    return;
+  }
+
   if (context.electronPlatformName !== 'win32') return;
 
-  const projectDir = context.packager.projectDir;
+  const { rcedit } = require('rcedit');
   const customDll = path.join(projectDir, 'build', 'ffmpeg-win-x64', 'ffmpeg.dll');
   const targetDll = path.join(context.appOutDir, 'ffmpeg.dll');
 

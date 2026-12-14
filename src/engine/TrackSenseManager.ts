@@ -118,11 +118,11 @@ const DEFAULT_PREFS: TrackSensePreferences = {
   nowPlayingOpacity: 0.5,
   nowPlayingGlassTone: 'auto',
   autoCrossfadeOnAir: false,
-  beatSyncEnabled: true,
-  beatSyncZoom: true,
-  beatSyncRgb: true,
+  beatSyncEnabled: false,
+  beatSyncZoom: false,
+  beatSyncRgb: false,
   beatSyncStrobe: false,
-  beatSyncIntensity: 0.65,
+  beatSyncIntensity: 0.5,
   preferredInterface: '',
   vcdjSetting: 'auto',
   passiveMode: false,
@@ -148,10 +148,16 @@ function loadPreferences(): TrackSensePreferences {
   try {
     const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_PREFS };
-    const parsed = JSON.parse(raw) as Partial<TrackSensePreferences>;
+    const parsed = JSON.parse(raw) as Partial<TrackSensePreferences> & {
+      beatSyncMigratedV2?: boolean;
+    };
+    const migratedOff = !parsed.beatSyncMigratedV2;
     return {
       ...DEFAULT_PREFS,
       ...parsed,
+      beatSyncEnabled: migratedOff ? false : Boolean(parsed.beatSyncEnabled),
+      beatSyncZoom: migratedOff ? false : Boolean(parsed.beatSyncZoom),
+      beatSyncRgb: migratedOff ? false : Boolean(parsed.beatSyncRgb),
       nowPlayingX:
         typeof parsed.nowPlayingX === 'number'
           ? Math.max(0, Math.min(92, parsed.nowPlayingX))
@@ -166,7 +172,7 @@ function loadPreferences(): TrackSensePreferences {
           : DEFAULT_PREFS.nowPlayingScale,
       nowPlayingOpacity:
         typeof parsed.nowPlayingOpacity === 'number'
-          ? Math.max(0.05, Math.min(1.0, parsed.nowPlayingOpacity))
+          ? Math.max(0, Math.min(1.0, parsed.nowPlayingOpacity))
           : DEFAULT_PREFS.nowPlayingOpacity,
       nowPlayingGlassTone:
         parsed.nowPlayingGlassTone === 'light' ||
@@ -186,7 +192,10 @@ function loadPreferences(): TrackSensePreferences {
 
 function savePreferences(prefs: TrackSensePreferences): void {
   try {
-    window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    window.localStorage.setItem(
+      PREFS_STORAGE_KEY,
+      JSON.stringify({ ...prefs, beatSyncMigratedV2: true })
+    );
   } catch {
     // Ignore storage quota errors
   }
@@ -978,12 +987,14 @@ class TrackSenseManager {
 
     const prolinkBeatRecent = nowPerfMs - this.lastProLinkBeatPerfMs < 2500;
     if (!prolinkBeatRecent) {
-      // Fallback: real-time Web Audio bass onset detection when Pro DJ Link is disconnected
+      // Fallback: real-time Web Audio bass onset detection when Pro DJ Link is disconnected.
+      // Require an established baseline (avgBassEnergy > 0.08) so starting a video never fires a false zoom spike!
       const bass = audioEngine.getMasterBassEnergy();
       if (bass > 0.01) {
+        const hadBaseline = this.avgBassEnergy > 0.08;
         this.avgBassEnergy = this.avgBassEnergy * 0.9 + bass * 0.1;
-        const threshold = Math.max(0.28, this.avgBassEnergy * 1.38);
-        if (bass > threshold && nowPerfMs - this.lastAudioOnsetMs > 280) {
+        const threshold = Math.max(0.32, this.avgBassEnergy * 1.42);
+        if (hadBaseline && bass > threshold && nowPerfMs - this.lastAudioOnsetMs > 280) {
           if (this.lastAudioOnsetMs > 0) {
             const delta = nowPerfMs - this.lastAudioOnsetMs;
             if (delta >= 300 && delta <= 800) {

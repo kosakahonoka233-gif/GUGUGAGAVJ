@@ -41,8 +41,9 @@ const AI_TAG_REGEX =
 
 // Hard-exclude fan covers, band/instrument play-throughs, VTuber covers/clips, bootleg remixes, rhythm-game charts,
 // piano/sheet tutorials, wotagei/dance covers, hand-drawn (手书/手書/描いてみた), reactions, MMD, karaoke, compilations, CMs
+// Note: "試聴/试听" is handled contextually in isExcludedVideo() so official label preview videos (e.g. KADOKAWAanime 試聴動画) are preserved!
 const FAN_COVER_OR_AUDIO_REGEX =
-  /\b(?:bass|guitar|drum|piano|violin|cello|flute|trumpet|sax|ukulele|acoustic|band|vocal|english|spanish|russian|french|german|italian|portuguese|indonesian|thai|vietnamese|korean|metal|rock|jazz|lofi|lo-fi|orchestral|synth|chiptune|8-?bit|fingerstyle|a\s*capp?ella)\s*(?:cover|version|ver\.?|fandub|dub|arrangement|tutorial)\b|\b(?:fandub|cover\s+by|covered\s+by|synthesia|karaoke|ktv|off\s*vocal|instrumental|music\s*box|nightcore|slowed|reverb|bootleg|remix|mashup|sped\s*up|eurobeat|hardstyle|guitar\s*tab|bass\s*tab|sheet\s*music|piano\s*sheets?|master\s+ap|1\s*hour|10\s*hours|romanji\s*lyrics|romaji\s*lyrics|color\s*coded\s*lyrics|kan\/rom\/eng|eng\s*trans|no\s*music\s*no\s*life|unboxing|reaction|gameplay|all\s*perfect|full\s*combo|mmd|utau|synthesizer\s*v|cevio|tv\s*spot|crossfade|medley|8-?bit|chiptune|vtuber|hololive|nijisanji|maimai|chunithm|arcaea|phigros|cytus|dtxmania|clone\s*hero|livehouse|\(drums\)|\(guitar\)|\(bass\)|pellek|raon\s*lee|leeandlie|amalee|animenz|theishter|fonzi\s*m|anime\s*on\s*piano)\b|(?:^|[\s【\[(\/_\-「『（」』）])(?:cm|midi|15秒cm|30秒cm|15秒\s*ver\.?|30秒\s*ver\.?|60秒\s*ver\.?)(?:[\s】\])\/_\-」』）「『（]|$)|(?:\s|\/)tab$|弾いてみた|弾いてみました|叩いてみた|叩いてみました|歌ってみた|歌ってみました|歌って|歌った|吹いてみた|吹いてみました|踊ってみた|踊ってみました|描いてみた|描いてみました|演奏してみた|演奏してみました|振り付け|ヲタ芸|wota艺|编舞|翻跳|宅舞|バンドで|描いた|手書|手书|手绘|手描|手描き|弾き語り|カバー|アカペラ|吹奏楽|オルゴール|ピアノ|ベース\s*演奏|コラボ歌唱|フル尺歌唱|クロスフェード|メドレー|ニコカラ|にこから|カラオケ|卡拉ok|纯k|投屏|跟唱|音mad|松岡修造|歌枠|初見|初见|リアクション|感想|比較|对比|並べて|side\s*by\s*side|試聴|试听|全季|合集|全集|まとめ|全op|全ed|8bit版|弹唱|翻唱|翻奏|翻弹|翻吹|合奏|合唱|解说|吐槽|杂谈|贝斯|吉他|架子鼓|钢琴|小提琴|二胡|古筝|唢呐|口琴|指弹|纯音乐|伴奏|无损音质|附谱|乐谱|楽譜|琴谱|动态谱|光遇|重音テト|スクフェス|スクスタ|school\s*idol\s*festival|ダンスレボリューション|太鼓の達人|音ゲー|譜面|谱面|舞萌|紫谱|白谱|红谱|音游|中二节奏|切り抜き|切抜き|ホロライブ|にじさんじ|全部俺|フラゲ|開封|动漫音乐推荐|动画音乐推荐|歌曲推荐|音乐推荐|滚动歌词|逐拍发音|角色分配|原声带|恐怖规则怪谈|音符盒|红石音乐|我的世界|冰与火|自制谱|\b(?:adofai|osu!?|minecraft)\b/i;
+  /\b(?:bass|guitar|drum|piano|violin|cello|flute|trumpet|sax|ukulele|acoustic|band|vocal|english|spanish|russian|french|german|italian|portuguese|indonesian|thai|vietnamese|korean|metal|rock|jazz|lofi|lo-fi|orchestral|synth|chiptune|8-?bit|fingerstyle|a\s*capp?ella)\s*(?:cover|version|ver\.?|fandub|dub|arrangement|tutorial)\b|\b(?:fandub|cover\s+by|covered\s+by|synthesia|karaoke|ktv|off\s*vocal|instrumental|music\s*box|nightcore|slowed|reverb|bootleg|remix|mashup|sped\s*up|eurobeat|hardstyle|guitar\s*tab|bass\s*tab|sheet\s*music|piano\s*sheets?|master\s+ap|1\s*hour|10\s*hours|romanji\s*lyrics|romaji\s*lyrics|color\s*coded\s*lyrics|kan\/rom\/eng|eng\s*trans|no\s*music\s*no\s*life|unboxing|reaction|gameplay|all\s*perfect|full\s*combo|mmd|utau|synthesizer\s*v|cevio|tv\s*spot|crossfade|medley|8-?bit|chiptune|vtuber|hololive|nijisanji|maimai|chunithm|arcaea|phigros|cytus|dtxmania|clone\s*hero|audiosurf|beat\s*saber|stepmania|project\s*diva|livehouse|\(drums\)|\(guitar\)|\(bass\)|pellek|raon\s*lee|leeandlie|amalee|animenz|theishter|fonzi\s*m|anime\s*on\s*piano)\b|(?:^|[\s【\[(\/_\-「『（」』）])(?:cm|midi|15秒cm|30秒cm|15秒\s*ver\.?|30秒\s*ver\.?|60秒\s*ver\.?)(?:[\s】\])\/_\-」』）「『（]|$)|(?:\s|\/)tab$|弾いてみた|弾いてみました|叩いてみた|叩いてみました|歌ってみた|歌ってみました|歌って|歌った|吹いてみた|吹いてみました|踊ってみた|踊ってみました|描いてみた|描いてみました|演奏してみた|演奏してみました|振り付け|ヲタ芸|wota艺|编舞|翻跳|宅舞|バンドで|描いた|手書|手书|手绘|手描|手描き|弾き語り|カバー|アカペラ|吹奏楽|オルゴール|ピアノ|ベース\s*演奏|コラボ歌唱|フル尺歌唱|クロスフェード|メドレー|ニコカラ|にこから|カラオケ|卡拉ok|纯k|投屏|跟唱|音mad|松岡修造|歌枠|初見|初见|リアクション|感想|比較|对比|並べて|side\s*by\s*side|全季|合集|全集|まとめ|全op|全ed|8bit版|弹唱|翻唱|翻奏|翻弹|翻吹|合奏|合唱|解说|吐槽|杂谈|贝斯|吉他|架子鼓|钢琴|小提琴|二胡|古筝|唢呐|口琴|指弹|纯音乐|伴奏|无损音质|附谱|乐谱|楽譜|琴谱|动态谱|光遇|重音テト|スクフェス|スクスタ|school\s*idol\s*festival|ダンスレボリューション|太鼓の達人|音ゲー|譜面|谱面|舞萌|紫谱|白谱|红谱|音游|中二节奏|切り抜き|切抜き|ホロライブ|にじさんじ|全部俺|フラゲ|開封|动漫音乐推荐|动画音乐推荐|歌曲推荐|音乐推荐|滚动歌词|逐拍发音|角色分配|原声带|恐怖规则怪谈|音符盒|红石音乐|我的世界|冰与火|自制谱|ペイント|ダンスプラクティス|振付動画|\b(?:adofai|osu!?|minecraft|paint\s*ver(?:sion)?|ms\s*paint|dance\s*practice|dance\s*movie)\b/i;
 
 const UNOFFICIAL_OR_FAKE_REGEX =
   /非公式|非官方|ファンメイド|\b(?:unofficial|fan-?made|fake\s*(?:op|ed|opening|ending|pv|trailer))\b/i;
@@ -54,6 +55,23 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>');
+}
+
+/**
+ * Strips trailing Shazam edition/version qualifiers like "(Instrumental)", "(Off Vocal)",
+ * "(TV Size)", "(Short Ver.)" so generic titles like "First Step (Instrumental)" search and
+ * disambiguate cleanly as "First Step".
+ */
+function stripSongEditionSuffix(title: string): string {
+  return decodeHtmlEntities(title)
+    .normalize('NFKC')
+    .replace(
+      /\s*[\(\[【（]\s*(?:instrumental|off\s*vocal|karaoke|tv\s*size(?:\s*ver\.?)?|short\s*ver\.?|full\s*ver\.?|movie\s*ver\.?|anime\s*ver\.?|edit|remix|inst\.?)\s*[\)\]】）]\s*/gi,
+      ' '
+    )
+    .replace(/\s*[-–—]\s*(?:instrumental|off\s*vocal|tv\s*size)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -197,8 +215,9 @@ function toSimplifiedZh(text: string): string {
 }
 
 // Strictly match actual copyright-holder / official publisher CHANNEL names only (never video tags/titles)
+// Supports concatenated YouTube handles like "KADOKAWAanime", "avexpictures", "AniplexUSA", "TOHOanimation"
 const OFFICIAL_CHANNEL_REGEX =
-  /(?:^|[\s_\-.])official(?:[\s_\-.]|$)|\b(?:vevo|aniplex|toho\s*animation|kadokawa|lantis|sony\s*music|pony\s*canyon|king\s*records|king\s*amusement|nbcuniversal|avex|bandai\s*namco|warner\s*bros|mappa|ufotable|cloverworks|a-1\s*pictures|wit\s*studio|kyoto\s*animation|crunchyroll|ani-one|muse\s*asia|bushiroad|flyingdog|sacra\s*music|victor\s*entertainment|universal\s*music|polydor|a-sketch|toysfactory|dmm\s*pictures|vap|shochiku|happinet|good\s*smile|ksm\s*anime|bilibili)\b|(?<!非)公式|(?<!非)官方|アニプレックス|キングレコード|ぽにきゃん|ランティス|東宝|角川|サンライズ|バンダイナムコ|ブシロード|バンドリちゃんねる|エイベックス|ソニーミュージック|フライングドッグ|コードギアスチャンネル|索尼音乐|索尼音樂|哔哩哔哩番剧|bilibili番剧|动画官方|アニメ公式|チャンネル公式/i;
+  /(?:^|[\s_\-.])official(?:[\s_\-.]|$)|\b(?:vevo|aniplex\w*|toho\s*animation|kadokawa(?:anime)?|furyu(?:\s*pictures)?|anitone|mages\.?|lantis\w*|sony\s*music\w*|pony\s*canyon\w*|king\s*records|king\s*amusement\w*|nbcuniversal\w*|avex(?:\s*pictures)?|bandai\s*namco\w*|warner\s*bros\w*|mappa|ufotable|cloverworks|a-1\s*pictures|wit\s*studio|kyoto\s*animation|crunchyroll|ani-one|muse\s*asia|bushiroad\w*|flying\s*dog|sacra\s*music|victor\s*entertainment|universal\s*music\w*|polydor|a-sketch|toysfactory|dmm\s*pictures|vap\s*official|shochiku|happinet|good\s*smile|ksm\s*anime|nippon\s*columbia|bilibili)\b|(?<!非)公式|(?<!非)官方|アニプレックス|キングレコード|ぽにきゃん|ランティス|東宝|角川|フリュー|サンライズ|バンダイナムコ|ブシロード|バンドリちゃんねる|エイベックス|ソニーミュージック|フライングドッグ|コードギアスチャンネル|索尼音乐|索尼音樂|哔哩哔哩番剧|bilibili番剧|动画官方|アニメ公式|チャンネル公式/i;
 
 const LIVE_25D_FRANCHISE_REGEX =
   /\b(?:love\s*live|lovelive|μ'?s|printemps|bibi|lily\s*white|aqours|saint\s*snow|cyaron|azalea|guilty\s*kiss|liella|catchu|kaleidoscore|5yncri5e|nijigasaki|qu4rtz|diverdiva|a\.?zu\.?na|r3birth|hasunosora|dollchestra|bang\s*dream|bandori|roselia|mygo|ave\s*mujica|poppin'?party|afterglow|pastel\*?palettes|morfonica|raise\s*a\s*suilen|hello,?\s*happy\s*world|togenashi\s*togeari|girls\s*band\s*cry|kessoku\s*band|bocchi\s*the\s*rock|idolmaster|imas|765pro|sidem|uma\s*musume|umamusume|project\s*sekai|d4dj|happy\s*around|peaky\s*p-?key|photon\s*maiden|merm4id|lyrical\s*lily|revue\s*starlight|franchouchou|walk[uü]re|symphogear|aikatsu|pripara|wake\s*up,?\s*girls|i☆ris|trysail|ensemble\s*stars|idolish7|animelo|anisama|lisani|shuka\s*saito|inori\s*minase|nana\s*mizuki|yui\s*ogura|maaya\s*uchida|kana\s*hanazawa|saori\s*hayami|sora\s*amamiya|nao\s*toyama|akari\s*kito|tomori\s*kusunoki|lisa|eir\s*aoi|fripside)\b|ラブライブ|ミューズ|虹ヶ咲|リエラ|蓮ノ空|スリーズブーケ|みらくらぱーく|バンドリ|ポピパ|ロゼリア|パスパレ|ハロー、?ハッピーワールド|トゲナシトゲアリ|ガールズバンドクライ|ガルクラ|結束バンド|ぼっち・ざ・ろっく|アイマス|アイドルマスター|シンデレラガールズ|デレマス|ミリオンライブ|ミリマス|シャイニーカラーズ|シャニマス|学園アイドルマスター|学マス|ウマ娘|トレセン学園|プロセカ|スタァライト|九九組|燐舞曲|ゾンビランドサガ|フランシュシュ|ワルキューレ|マクロス|シンフォギア|アイカツ|プリパラ|スフィア|ナナブンノニジュウニ|あんスタ|あんさんぶるスターズ|ヒプノシスマイク|ヒプマイ|アイナナ|刀剣乱舞|アニサマ|リスアニ|水瀬いのり|水樹奈々|小倉唯|内田真礼|花澤香菜|早見沙織|雨宮天|東山奈央|斉藤朱夏|鬼頭明里|楠木ともり|藍井エイル/i;
@@ -218,9 +237,9 @@ function getBinSearchDirs(): string[] {
 }
 
 function findShazamExecutable(): string | null {
-  if (process.platform !== 'win32') return null;
+  const exeName = process.platform === 'win32' ? 'shazam_recognize.exe' : 'shazam_recognize';
   for (const dir of getBinSearchDirs()) {
-    const c = path.join(dir, 'shazam_recognize.exe');
+    const c = path.join(dir, exeName);
     if (fs.existsSync(c)) return c;
   }
   return null;
@@ -630,6 +649,16 @@ function isExcludedVideo(title: string, channel: string, tags = '', artist = '')
   const isArtistChannel =
     artistLower.length >= 2 && (chLower === artistLower || chLower.includes(artistLower));
 
+  // Allow official publisher/artist single-song "試聴動画" (e.g. KADOKAWAanime 【やがて君になる】EDテーマ「hectopascal」試聴動画),
+  // but exclude unofficial fan "試聴/试听" rips and full-album/mini-album crossfades ("全曲試聴", "ミニアルバム", "ダイジェスト")
+  if (
+    /試聴|试听/i.test(combined) &&
+    ((!isOfficialCh && !isArtistChannel) ||
+      /全曲試聴|全曲试听|ダイジェスト|digest|ミニアルバム|アルバム|クロスフェード/i.test(normTitle))
+  ) {
+    return true;
+  }
+
   // Exclude standalone "cover" unless official publisher/artist channel
   if (/\bcover\b/i.test(normTitle) && !isOfficialCh && !isArtistChannel) {
     return true;
@@ -935,14 +964,15 @@ function hasSequelMarkerInAnimeTitle(animeTitle: string): boolean {
 }
 
 function detectExplicitSeasonFromTitle(text: string): number {
+  const norm = text.normalize('NFKC');
   const cnMap: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
-  const m1 = /第\s*([1-6一二三四五六])\s*[期季]/.exec(text);
+  const m1 = /第\s*([1-6一二三四五六])\s*[期季]/.exec(norm);
   if (m1?.[1]) return cnMap[m1[1]] ?? Number(m1[1]);
-  const m2 = /([2-6])\s*[期季]/.exec(text);
+  const m2 = /([2-6])\s*[期季]/.exec(norm);
   if (m2?.[1]) return Number(m2[1]);
-  const m3 = /\b(?:season\s*|s)([1-6])\b/i.exec(text);
+  const m3 = /\b(?:season\s*|s)([1-6])\b/i.exec(norm);
   if (m3?.[1]) return Number(m3[1]);
-  const m4 = /\b(?:op|ed)\s*([2-6])\b/i.exec(text);
+  const m4 = /\b(?:op|ed)\s*([2-6])\b/i.exec(norm);
   if (m4?.[1]) return Number(m4[1]);
   return 0;
 }
@@ -1139,13 +1169,23 @@ async function lookupAnimeTieUpFromWikipedia(
     }
   }
 
-  // Priority 4: Sentence-scoped snippet fallback (single sentence MUST contain BOTH song AND artist!)
+  // Priority 4: Tightly-scoped snippet fallback (song & anime MUST appear within 65 chars of each other,
+  // preventing multi-song discography/agency pages like "ハイキックエンタテインメント" from grabbing another song's anime!)
   if (!baseHit) {
     for (const h of hits) {
       const pgTitle = (h.title ?? '').trim();
+      if (
+        /エンタテインメント|プロダクション|レコード|事務所|ディスコグラフィ|の作品|シングル|アルバム|一覧|曖昧さ回避/.test(
+          pgTitle
+        )
+      ) {
+        continue;
+      }
       const snip = (h.snippet ?? '').replace(/<[^>]+>/g, '');
-      const sentences = snip.split(/[。\n]+/);
-      const matchingSentence = sentences.find((s) => containsSong(s) && containsArtist(s));
+      const sentences = snip.split(/[。\n・]+/);
+      const matchingSentence = sentences.find(
+        (s) => s.length <= 140 && containsSong(s) && containsArtist(s)
+      );
       if (matchingSentence) {
         const parsed = parseTieUpFromText(matchingSentence);
         if (parsed) {
@@ -1159,8 +1199,7 @@ async function lookupAnimeTieUpFromWikipedia(
         containsArtist(snip) &&
         /オープニング|エンディング|主題歌|挿入歌|\bOP\b|\bED\b/i.test(snip) &&
         !containsSong(pgTitle) &&
-        !containsArtist(pgTitle) &&
-        !/ディスコグラフィ|の作品|シングル|アルバム|一覧|曖昧さ回避/.test(pgTitle)
+        !containsArtist(pgTitle)
       ) {
         const anime = pgTitle.replace(/\s*\(.*?\)$/, '').trim();
         const theme: 'OP' | 'ED' | '' = /エンディング|\bED\b/i.test(snip)
@@ -1254,18 +1293,37 @@ function extractContextTokens(
     return vc === songCompact || songCompact.includes(vc) || vc.includes(songCompact);
   };
 
-  // Extract anime name embedded in Japanese single albums like "ゆるゆり♪♪オープニングテーマ いぇす!ゆゆゆ☆ゆるゆり♪♪【通常盤】 - EP"
-  const albumThemeMatch =
-    /^(.{2,35}?)\s*(?:オープニングテーマ|エンディングテーマ|主題歌|挿入歌|OPテーマ|EDテーマ)/i.exec(
-      album.trim()
+  // Extract anime name embedded in Japanese single/character-song albums:
+  // 1) Quoted anime title: "「空色ユーティリティ」キャラクターソング・ミニアルバム", "TVアニメ「やがて君になる」エンディングテーマ「hectopascal」"
+  // 2) Prefix before theme keyword: "ゆるゆり♪♪オープニングテーマ いぇす!ゆゆゆ☆ゆるゆり♪♪"
+  const cleanAlbumRaw = album.normalize('NFKC').trim();
+  const quotedWorks = Array.from(cleanAlbumRaw.matchAll(/[「『]([^」』]{2,40})[」』]/g))
+    .map((m) => stripDecorativeSymbols(m[1] ?? ''))
+    .filter(
+      (w) =>
+        w.length >= 2 &&
+        !isSameAsSong(w) &&
+        !/^(?:シングル|アルバム|ミニアルバム|サウンドトラック|キャラクターソング|オリジナルサウンドトラック|ベスト)$/i.test(
+          w
+        )
     );
-  const albumExtractedWork = albumThemeMatch?.[1]
-    ? stripDecorativeSymbols(albumThemeMatch[1])
-    : '';
+  const albumThemeMatch =
+    /^(?:TVアニメ|アニメ|映画|劇場版)?\s*(.{2,35}?)\s*(?:オープニングテーマ|エンディングテーマ|主題歌|挿入歌|OPテーマ|EDテーマ|キャラクターソング|ミニアルバム|オリジナルサウンドトラック|サウンドトラック)/i.exec(
+      cleanAlbumRaw
+    );
+  const albumExtractedWork =
+    quotedWorks[0] ||
+    (albumThemeMatch?.[1]
+      ? stripDecorativeSymbols(albumThemeMatch[1]).replace(/^(?:TVアニメ|アニメ)\s*/i, '').trim()
+      : '');
 
   const cleanAlbum = stripDecorativeSymbols(
-    album
+    cleanAlbumRaw
       .replace(/【[^】]*】/g, ' ')
+      .replace(
+        /(?:キャラクターソング|ミニアルバム|オリジナルサウンドトラック|サウンドトラック|テーマソング|オープニングテーマ|エンディングテーマ|主題歌|挿入歌|ベストアルバム|アルバム|シングル)/g,
+        ' '
+      )
       .replace(/\s*[-–—]\s*(?:EP|Single|Album|Original Soundtrack|OST)$/i, '')
       .replace(/\((?:TV Size|Short Ver\.?|Single|EP)\)/gi, '')
       .trim()
@@ -1298,11 +1356,23 @@ function extractContextTokens(
       : '';
 
   const primaryArtist = stripDecorativeSymbols(
-    artist.split(/[,&、＆]|feat\.?|ft\.?/i)[0]?.trim() ?? ''
+    (artist.split(/[,&、＆]|feat\.?|ft\.?/i)[0] ?? '')
+      .replace(/[\(（]\s*(?:cv\.?|CV\.?)[^\)）]*[\)）]/gi, '')
+      .trim()
   );
 
-  // Prefer Wikipedia-verified anime title, then explicit anime album/credit
-  const rawWork = stripDecorativeSymbols(animeTitle) || albumWorkCandidate;
+  // Prefer explicit anime tie-up stated directly in Shazam's album metadata (e.g.
+  // "TVアニメ「やがて君になる」エンディングテーマ「hectopascal」" or "「空色ユーティリティ」キャラクターソング")
+  // over fuzzy Wikipedia guesses — while ALWAYS keeping BOTH in contextTokens!
+  const explicitAlbumAnime =
+    albumExtractedWork.length >= 2 &&
+    !isSameAsSong(albumExtractedWork) &&
+    /(?:TVアニメ|アニメ|映画|劇場版|オープニングテーマ|エンディングテーマ|主題歌|挿入歌|OPテーマ|EDテーマ|キャラクターソング)/i.test(
+      cleanAlbumRaw
+    )
+      ? albumExtractedWork
+      : '';
+  const rawWork = explicitAlbumAnime || stripDecorativeSymbols(animeTitle) || albumWorkCandidate;
   const workHint =
     rawWork &&
     !isSameAsSong(rawWork) &&
@@ -1310,15 +1380,13 @@ function extractContextTokens(
       ? rawWork
       : '';
 
-  const animeSubTokens = workHint
-    ? [
-        workHint,
-        workHint.replace(/\s+/g, ''),
-        ...workHint
-          .split(/\s+/)
-          .filter((w) => w.length >= 3 && !isSameAsSong(w)),
-      ]
-    : [];
+  const extraAnimeTokens = [workHint, albumExtractedWork, stripDecorativeSymbols(animeTitle)]
+    .filter((w) => w && w.length >= 2 && !isSameAsSong(w))
+    .flatMap((w) => [
+      w,
+      w.replace(/\s+/g, ''),
+      ...w.split(/\s+/).filter((sub) => sub.length >= 3 && !isSameAsSong(sub)),
+    ]);
 
   // Derive 3+ letter English acronym for multi-word anime titles (e.g. "Sword Art Online" -> "sao")
   const enWords = stripDecorativeSymbols(animeEn)
@@ -1334,7 +1402,7 @@ function extractContextTokens(
     .filter((s) => s.length >= 2 && !isSameAsSong(s))
     .flatMap((s) => [s, s.replace(/\s+/g, '')]);
 
-  const allTokens = [...artistParts, ...animeSubTokens, ...extraLocalizedAnime]
+  const allTokens = [...artistParts, ...extraAnimeTokens, ...extraLocalizedAnime]
     .map((t) => stripDecorativeSymbols(t).toLowerCase())
     .filter((t) => t.length >= 2 && !isSameAsSong(t));
 
@@ -1409,16 +1477,38 @@ function scoreAnisongCandidate(
     (artistEnNorm.length >= 3 && textNorm.includes(artistEnNorm)) ||
     matchedContextCount > 0;
 
-  // Reject unrelated songs by the same artist and exclude ultra-long full concert archives (> 20 minutes)
-  if (duration > 1200) {
+  // Reject ultra-short YouTube Shorts / CM teasers (<35s) and ultra-long full concert archives (>20 min)
+  if ((duration > 0 && duration < 35) || duration > 1200) {
     return { tier: 'VIDEO', isOfficial, score: -999, isRelated: false };
+  }
+
+  // Reject cover performances by a DIFFERENT artist (e.g. "【LIVE映像】CANDY TUNE「レイドバックジャーニー」"
+  // uploaded by "CANDY TUNE_公式" when the real artist is "キミのね"):
+  // If another artist's channel/title credits `<OtherArtist>「<Song>」` while mentioning NEITHER our artist NOR our anime!
+  const otherArtistCoverPattern =
+    /(?:^|[\s】\]])\s*([A-Za-z0-9\u3040-\u30ff\u4e00-\u9fff][A-Za-z0-9\u3040-\u30ff\u4e00-\u9fff\s.&_-]{1,28}?)\s*[「『]/.exec(
+      title.normalize('NFKC')
+    );
+  const creditedOtherArtist =
+    otherArtistCoverPattern?.[1] &&
+    !/^(?:tvアニメ|アニメ|映画|劇場版|公式|mv|live|ncop|nced|op|ed|主題歌|挿入歌|オープニング|エンディング)$/i.test(
+      otherArtistCoverPattern[1].trim()
+    ) &&
+    !artistInText;
+  if (creditedOtherArtist && contextTokens.length > 0) {
+    return { tier: 'VIDEO', isOfficial: false, score: -999, isRelated: false };
   }
   const cleanNeedle = stripDecorativeSymbols(songTitle).replace(/\s+/g, '');
   const needleHasCjk = hasCjkOrKana(cleanNeedle);
-  // Require artist/anime disambiguation for short/generic titles (<=4 CJK chars like "炎"/"流星"/"アイドル"/"コネクト", or <=10 single-word ASCII like "Remember"/"INNOCENCE")
+  const asciiWordCount = stripDecorativeSymbols(songTitle)
+    .split(/\s+/)
+    .filter(Boolean).length;
+  // Require artist/anime disambiguation for short/generic titles:
+  // - <=4 CJK chars (e.g. "炎"/"流星"/"アイドル"/"コネクト")
+  // - Pure ASCII titles that are <=14 compact chars OR <=2 words (e.g. "First Step"/"INNOCENCE"/"Blue Bird")
   const isShortOrGenericTitle = needleHasCjk
     ? cleanNeedle.length <= 4
-    : !songTitle.trim().includes(' ') && cleanNeedle.length <= 10;
+    : cleanNeedle.length <= 14 || asciiWordCount <= 2;
   const isRelated =
     isShortOrGenericTitle && contextTokens.length > 0
       ? relevance > 0 && artistInText
@@ -1509,6 +1599,20 @@ function scoreAnisongCandidate(
 
   if (isOfficial) {
     score += 48;
+  }
+
+  // Detect character-specific / solo / special-edition variants (e.g. "霞特别版", "雫特别版", "歩夢特別版", "Solo ver.")
+  // when the user's recognized song itself is NOT asking for a special/solo version.
+  const songAsksSpecial = /特别版|特別版|solo\s*ver|ソロ|ver\.?/i.test(songTitle);
+  const isSpecialVariant =
+    !songAsksSpecial &&
+    /(?:特别版|特別版|キャラ\s*ver\.?|ソロ\s*ver\.?|\bsolo\s*ver\.?|[\u3040-\u30ff\u4e00-\u9fff]{1,6}\s*(?:特别版|特別版|ver\.?)|[\(\[【（\/]\s*(?:[a-z]+\s+)?solo\s*[\)\]】）\/])/i.test(
+      title.normalize('NFKC')
+    );
+
+  // Demote character-specific / solo variants below the original full-cast version!
+  if (isSpecialVariant) {
+    score -= 85;
   }
 
   // Hard-demote static album-art audio tracks (- Topic / Disc1 M01 / Hi-Res audio rips) below animated VJ videos
@@ -1999,14 +2103,15 @@ export async function searchAnisongVideos(
   cookieAuth?: CookieAuthConfig,
   album = ''
 ): Promise<AnisongVideoCandidate[]> {
-  const cleanTitle = stripDecorativeSymbols(title);
+  const coreTitle = stripSongEditionSuffix(title);
+  const cleanTitle = stripDecorativeSymbols(coreTitle || title);
   const cleanCustomQuery = customQuery ? stripDecorativeSymbols(customQuery) : '';
   const romajiAlias = kanaToRomaji(cleanTitle);
 
   // Disambiguation-proof Wikipedia tie-up + EN/ZH anime & EN artist lookup
   const tieUp =
     !cleanCustomQuery && cleanTitle && artist.trim()
-      ? await lookupAnimeTieUpFromWikipedia(title, artist)
+      ? await lookupAnimeTieUpFromWikipedia(coreTitle || title, artist)
       : {
           anime: '',
           animeEn: '',
@@ -2027,11 +2132,14 @@ export async function searchAnisongVideos(
     tieUp.artistEn
   );
 
-  // Use concise anime title in queries (if very long like "SAO Alternative GGO", prefer the distinctive suffix/short form)
+  // Keep full anime title up to 45 chars so multi-series franchises like
+  // "ラブライブ 虹ヶ咲学園スクールアイドル同好会" NEVER truncate down to bare "ラブライブ"!
+  const GENERIC_ALBUM_WORD =
+    /^(?:ミニアルバム|アルバム|シングル|キャラクターソング|サウンドトラック|オリジナルサウンドトラック|ベスト|コレクション|ep|single|album|ost)$/i;
+  const workParts = workHint.split(/[\s　]+/).filter((w) => w && !GENERIC_ALBUM_WORD.test(w));
+  const cleanedWorkHint = workParts.join(' ').trim();
   const shortWorkPart =
-    workHint && workHint.length > 20
-      ? workHint.split(/[\s　]+/).slice(-1)[0] || workHint
-      : workHint;
+    cleanedWorkHint.length > 45 ? cleanedWorkHint.slice(0, 45).trim() : cleanedWorkHint;
   const workPart =
     shortWorkPart &&
     shortWorkPart.toLowerCase() !== cleanTitle.toLowerCase() &&
@@ -2054,13 +2162,14 @@ export async function searchAnisongVideos(
     : /オープニングテーマ|OPテーマ/i.test(album)
     ? 'OP'
     : '';
-  const detectedTheme = tieUp.theme || albumTheme;
+  // Prefer explicit album theme (e.g. "エンディングテーマ") over fuzzy Wikipedia theme!
+  const detectedTheme = albumTheme || tieUp.theme;
   const themeTag =
     detectedTheme === 'INSERT'
       ? '挿入歌 ライブ'
       : detectedTheme || 'OP ED';
   const biliThemeTag =
-    detectedTheme === 'INSERT' ? '插曲' : detectedTheme || 'OP';
+    detectedTheme === 'INSERT' ? '插曲' : detectedTheme;
   // ONLY append 第N期 when Wikipedia explicitly stated it (never inject guessed 第1期 into queries!)
   const seasonTagJp = tieUp.explicitSeason > 0 ? `第${tieUp.explicitSeason}期` : '';
 
@@ -2101,10 +2210,8 @@ export async function searchAnisongVideos(
         .trim();
   const ytThirdQuery = is25DFranchise
     ? `${relevanceTarget} ${primaryArtist} ライブ LIVE`.replace(/\s+/g, ' ').trim()
-    : workPart && tieUp.animeEn
-    ? `${workPart} ${seasonTagJp} ${relevanceTarget} ${
-        detectedTheme === 'INSERT' ? '劇中歌 挿入歌' : 'ノンクレジット'
-      } ${themeTag}`
+    : workPart
+    ? `${workPart} ${seasonTagJp} ${relevanceTarget} ${themeTag}`
         .replace(/\s+/g, ' ')
         .trim()
     : isNativeCjk
@@ -2132,6 +2239,7 @@ export async function searchAnisongVideos(
     ]);
 
   const seen = new Set<string>();
+  const acceptedIds = new Set<string>();
   const candidates: AnisongVideoCandidate[] = [];
   const topicFallbacks: AnisongVideoCandidate[] = [];
 
@@ -2179,6 +2287,7 @@ export async function searchAnisongVideos(
       topicFallbacks.push(cand);
       continue;
     }
+    acceptedIds.add(cand.id);
     candidates.push(cand);
   }
 
@@ -2209,6 +2318,7 @@ export async function searchAnisongVideos(
       tieUp.artistEn
     );
     if (!isRelated) continue;
+    acceptedIds.add(`bili:${bvid}`);
     candidates.push({
       id: `bili:${bvid}`,
       title: vidTitle,
@@ -2223,36 +2333,54 @@ export async function searchAnisongVideos(
     });
   }
 
-  // Stage 2: If no TV-size (1:30) OP/ED animation was found yet, run a strict creditless OP/ED rescue
-  // ONLY accepting genuine TV-size (72–118s) NCOP/NCED or OP/ED matching the exact anime & theme!
-  const hasTvSizeOpEd = candidates.some(
+  // Stage 2: Official TV-size (1:15–1:58) OP/ED animation rescue!
+  // Trigger whenever we haven't yet found an OFFICIAL TV-size NCOP/NCED or OP/ED animation
+  // (never let a fan parody or fan reupload block official anime OP/ED discovery!).
+  const officialStage1Titles = candidates.filter((c) => c.isOfficial).map((c) => c.title);
+  const allStage1Titles = candidates.map((c) => c.title);
+  const officialExtractedHint = extractAnimeHintFromTitles(officialStage1Titles, relevanceTarget);
+  const extractedHint =
+    officialExtractedHint || extractAnimeHintFromTitles(allStage1Titles, relevanceTarget);
+  const resolvedWorkForStage2 = officialExtractedHint?.anime || workPart || extractedHint?.anime || '';
+
+  const hasOfficialTvSizeOpEd = candidates.some(
     (c) =>
+      c.isOfficial &&
       (c.tier === 'NCOP/NCED' || c.tier === 'OP/ED') &&
       c.duration >= 72 &&
       c.duration <= 118
   );
 
-  if (!hasTvSizeOpEd && detectedTheme !== 'INSERT') {
-    const verifiedTitles = candidates.map((c) => c.title);
-    const extractedHint = extractAnimeHintFromTitles(verifiedTitles, relevanceTarget);
-    const stage2Anime = workPart || extractedHint?.anime || '';
+  if (!hasOfficialTvSizeOpEd && detectedTheme !== 'INSERT') {
+    const stage2Anime = resolvedWorkForStage2;
     const stage2Theme: 'OP' | 'ED' =
-      (tieUp.theme === 'ED' || tieUp.theme === 'OP'
-        ? tieUp.theme
+      officialExtractedHint?.theme ||
+      (detectedTheme === 'ED' || detectedTheme === 'OP'
+        ? detectedTheme
         : extractedHint?.theme || 'OP');
+    const stage2ExpectedSeason =
+      detectExplicitSeasonFromTitle(stage2Anime) || tieUp.expectedSeason;
 
     if (stage2Anime) {
       const animeIsCjk = hasCjkOrKana(stage2Anime);
       const seasonCn = tieUp.explicitSeason > 0 ? `第${tieUp.explicitSeason}季` : '';
-      const ytStage2Query = animeIsCjk
-        ? `${stage2Anime} ${seasonTagJp} ${relevanceTarget} ノンクレジット ${stage2Theme}`.replace(/\s+/g, ' ').trim()
-        : `${stage2Anime} ${relevanceTarget} ${stage2Theme === 'ED' ? 'Ending NCED creditless' : 'Opening NCOP creditless'}`;
+      // Query 2A: Official anime OP/ED video WITHOUT forcing song name (many official publisher uploads
+      // like "TVアニメ『ゆるキャン△ SEASON３』オープニング映像" omit the song name from the title!)
+      const ytStage2OfficialQuery = animeIsCjk
+        ? `${stage2Anime} ${seasonTagJp} ${
+            stage2Theme === 'ED'
+              ? 'ノンクレジット エンディング映像 ED'
+              : 'ノンクレジット オープニング映像 OP'
+          }`
+            .replace(/\s+/g, ' ')
+            .trim()
+        : `${stage2Anime} ${stage2Theme === 'ED' ? 'Ending NCED creditless' : 'Opening NCOP creditless'}`;
       const biliStage2Query = `${tieUp.animeZh || stage2Anime} ${seasonCn} ${relevanceTarget} ${stage2Theme} 无字幕`
         .replace(/\s+/g, ' ')
         .trim();
 
       const [ytAnimeOp, biliAnimeOp] = await Promise.all([
-        runYtSearch(ytStage2Query, 8, cookieAuth),
+        runYtSearch(ytStage2OfficialQuery, 10, cookieAuth),
         runBilibiliSearch(biliStage2Query, cookieAuth),
       ]);
 
@@ -2263,8 +2391,7 @@ export async function searchAnisongVideos(
 
       for (const entry of ytAnimeOp) {
         const id = entry.id;
-        if (!id || seen.has(`yt:${id}`)) continue;
-        seen.add(`yt:${id}`);
+        if (!id || acceptedIds.has(`yt:${id}`)) continue;
         const vidTitle = decodeHtmlEntities(entry.title ?? 'Untitled');
         const channel = entry.channel ?? entry.uploader ?? '';
         if (isExcludedVideo(vidTitle, channel, '', primaryArtist)) continue;
@@ -2273,9 +2400,9 @@ export async function searchAnisongVideos(
         const mentionsSong = computeTitleRelevance(relevanceTarget, vidTitle, romajiAlias) > 0;
         if (
           !mentionsSong &&
-          tieUp.expectedSeason > 0 &&
+          stage2ExpectedSeason > 0 &&
           vidSeason > 0 &&
-          vidSeason !== tieUp.expectedSeason
+          vidSeason !== stage2ExpectedSeason
         ) {
           continue;
         }
@@ -2293,13 +2420,14 @@ export async function searchAnisongVideos(
           channel,
           '',
           duration,
-          contextTokens,
-          tieUp.expectedSeason,
+          [...contextTokens, stripDecorativeSymbols(stage2Anime).toLowerCase()],
+          stage2ExpectedSeason,
           romajiAlias,
           tieUp.artistEn
         );
         if (!isRelated) continue;
         if (!mentionsSong && tier !== 'NCOP/NCED' && tier !== 'OP/ED') continue;
+        acceptedIds.add(`yt:${id}`);
         candidates.push({
           id: `yt:${id}`,
           title: vidTitle,
@@ -2310,14 +2438,13 @@ export async function searchAnisongVideos(
           platform: 'youtube',
           tier,
           isOfficial,
-          score: mentionsSong ? score + 40 : score,
+          score: mentionsSong ? score + 40 : isOfficial ? score + 65 : score,
         });
       }
 
       for (const item of biliAnimeOp) {
         const bvid = item.bvid;
-        if (!bvid || seen.has(`bili:${bvid}`)) continue;
-        seen.add(`bili:${bvid}`);
+        if (!bvid || acceptedIds.has(`bili:${bvid}`)) continue;
         const vidTitle = decodeHtmlEntities((item.title ?? 'Untitled').replace(/<[^>]+>/g, ''));
         const channel = item.author ?? '';
         const tags = item.tag ?? '';
@@ -2327,9 +2454,9 @@ export async function searchAnisongVideos(
         const mentionsSong = computeTitleRelevance(relevanceTarget, vidTitle, romajiAlias) > 0;
         if (
           !mentionsSong &&
-          tieUp.expectedSeason > 0 &&
+          stage2ExpectedSeason > 0 &&
           vidSeason > 0 &&
-          vidSeason !== tieUp.expectedSeason
+          vidSeason !== stage2ExpectedSeason
         ) {
           continue;
         }
@@ -2346,13 +2473,14 @@ export async function searchAnisongVideos(
           channel,
           tags,
           duration,
-          contextTokens,
-          tieUp.expectedSeason,
+          [...contextTokens, stripDecorativeSymbols(stage2Anime).toLowerCase()],
+          stage2ExpectedSeason,
           romajiAlias,
           tieUp.artistEn
         );
         if (!isRelated) continue;
         if (!mentionsSong && tier !== 'NCOP/NCED' && tier !== 'OP/ED') continue;
+        acceptedIds.add(`bili:${bvid}`);
         candidates.push({
           id: `bili:${bvid}`,
           title: vidTitle,
@@ -2363,7 +2491,7 @@ export async function searchAnisongVideos(
           platform: 'bilibili',
           tier,
           isOfficial,
-          score: mentionsSong ? score + 40 : score,
+          score: mentionsSong ? score + 40 : isOfficial ? score + 65 : score,
         });
       }
     }
@@ -2382,19 +2510,19 @@ export async function searchAnisongVideos(
         (c.tier === 'OP/ED' && (c.isOfficial || (c.duration >= 72 && c.duration <= 135))))
   ).length;
 
-  if (workPart && animatedVisualCount < 4) {
-    const ytPvQuery = `${workPart} ${seasonTagJp} TVアニメ PV`.replace(/\s+/g, ' ').trim();
+  const pvWorkTarget = resolvedWorkForStage2 || workPart;
+  if (pvWorkTarget && animatedVisualCount < 4) {
+    const ytPvQuery = `${pvWorkTarget} ${seasonTagJp} TVアニメ PV`.replace(/\s+/g, ' ').trim();
     const ytPvEntries = await runYtSearch(ytPvQuery, 8, cookieAuth);
     const NON_ANIME_PV_REGEX =
-      /コミックス|コミック|漫画|マンガ|単行本|発売記念|小説|ラノベ|原作|blu-?ray|dvd|\bbd\b|グッズ|フィギュア|コラボ|カフェ|ゲーム|アプリ|パチンコ|スロット|番宣|web予告|次回予告|第\d+話|話予告|cm\d*秒|\d+秒/i;
-    const animeCompact = stripDecorativeSymbols(workPart).replace(/\s+/g, '').toLowerCase();
+      /コミックス|コミック|漫画|マンガ|単行本|発売記念|小説|ラノベ|原作|blu-?ray|dvd|\bbd\b|グッズ|フィギュア|コラボ|カフェ|ゲーム|アプリ|パチンコ|スロット|番宣|web予告|次回予告|第\d+話|話予告|cm\d*秒|\d+秒|告知pv|ミニアルバム/i;
+    const animeCompact = stripDecorativeSymbols(pvWorkTarget).replace(/\s+/g, '').toLowerCase();
 
     let addedPvs = 0;
     for (const entry of ytPvEntries) {
       if (addedPvs >= 3) break;
       const id = entry.id;
-      if (!id || seen.has(`yt:${id}`)) continue;
-      seen.add(`yt:${id}`);
+      if (!id || acceptedIds.has(`yt:${id}`)) continue;
 
       const vidTitle = decodeHtmlEntities(entry.title ?? 'Untitled');
       const channel = entry.channel ?? entry.uploader ?? '';
@@ -2422,6 +2550,7 @@ export async function searchAnisongVideos(
         continue;
       }
 
+      acceptedIds.add(`yt:${id}`);
       candidates.push({
         id: `yt:${id}`,
         title: vidTitle,
@@ -2447,18 +2576,110 @@ export async function searchAnisongVideos(
     validCandidates = [topicFallbacks[0]];
   }
 
+  // Enforce diversity so one fan subber uploading 6 character-special editions ("霞特别版/雫特别版/歩夢特别版/嵐珠特别版")
+  // can NEVER crowd out the original full-cast version or other channels!
+  const songAsksSpecial = /特别版|特別版|solo\s*ver|ソロ|ver\.?/i.test(relevanceTarget);
+  const isSpecialVariantTitle = (t: string) =>
+    !songAsksSpecial &&
+    /(?:特别版|特別版|キャラ\s*ver\.?|ソロ\s*ver\.?|\bsolo\s*ver\.?|[\u3040-\u30ff\u4e00-\u9fff]{1,6}\s*(?:特别版|特別版|ver\.?))/i.test(
+      t.normalize('NFKC')
+    );
+
+  const pickDiverse = (
+    pool: AnisongVideoCandidate[],
+    limit: number,
+    existing: AnisongVideoCandidate[] = []
+  ): AnisongVideoCandidate[] => {
+    const picked: AnisongVideoCandidate[] = [];
+    const seenIds = new Set(existing.map((c) => c.id));
+    const channelCounts = new Map<string, number>();
+    let specialCount = 0;
+    for (const c of existing) {
+      const chKey = stripDecorativeSymbols(c.channel).toLowerCase() || c.id;
+      channelCounts.set(chKey, (channelCounts.get(chKey) ?? 0) + 1);
+      if (isSpecialVariantTitle(c.title)) specialCount++;
+    }
+    const deferred: AnisongVideoCandidate[] = [];
+
+    for (const c of pool) {
+      if (picked.length >= limit) break;
+      if (seenIds.has(c.id)) continue;
+      const chKey = stripDecorativeSymbols(c.channel).toLowerCase() || c.id;
+      const maxPerCh = c.isOfficial ? 3 : 2;
+      const curChCount = channelCounts.get(chKey) ?? 0;
+      const isSpec = isSpecialVariantTitle(c.title);
+
+      if (curChCount >= maxPerCh || (isSpec && specialCount >= 1)) {
+        deferred.push(c);
+        continue;
+      }
+      seenIds.add(c.id);
+      channelCounts.set(chKey, curChCount + 1);
+      if (isSpec) specialCount++;
+      picked.push(c);
+    }
+
+    // Only backfill from deferred if we didn't even get 3 diverse videos on this platform
+    if (picked.length < Math.min(limit, 3)) {
+      for (const c of deferred) {
+        if (picked.length >= Math.min(limit, 3)) break;
+        if (seenIds.has(c.id)) continue;
+        seenIds.add(c.id);
+        picked.push(c);
+      }
+    }
+    return picked;
+  };
+
   // Balanced 5 YouTube + 5 Bilibili quota, then final ranking strictly by content score (platform-agnostic)
   const ytRanked = validCandidates
     .filter((c) => c.platform === 'youtube')
     .sort((a, b) => b.score - a.score);
-  const biliRanked = validCandidates
+  let biliRanked = validCandidates
     .filter((c) => c.platform === 'bilibili')
     .sort((a, b) => b.score - a.score);
 
-  const selected: AnisongVideoCandidate[] = [
-    ...ytRanked.slice(0, 5),
-    ...biliRanked.slice(0, 5),
-  ];
+  // Fast (~150ms parallel) Bilibili liveness check on top candidates:
+  // Bilibili search index often caches deleted / geo-blocked BV videos (`code: -404 / -403 / 62002`).
+  // Filtering dead BVs upfront prevents users from clicking broken "deleted or geo-restricted" links!
+  if (biliRanked.length > 0) {
+    const biliCookie = await getBilibiliCookieHeader(cookieAuth);
+    const toVerify = biliRanked.slice(0, 8);
+    const deadIds = new Set<string>();
+    await Promise.all(
+      toVerify.map(async (cand) => {
+        const bvid = cand.id.replace(/^bili:/, '');
+        if (!/^BV[0-9A-Za-z]+$/.test(bvid)) return;
+        try {
+          const info = await httpsGetJson<{ code?: number }>(
+            `https://api.bilibili.com/x/web-interface/view?bvid=${bvid}`,
+            1800,
+            {
+              'User-Agent': DEFAULT_UA,
+              Referer: 'https://www.bilibili.com/',
+              Cookie: biliCookie,
+            }
+          );
+          if (
+            info &&
+            typeof info.code === 'number' &&
+            (info.code === -404 || info.code === -403 || info.code === 62002 || info.code === 62004)
+          ) {
+            deadIds.add(cand.id);
+          }
+        } catch {
+          // Ignore transient network errors so valid videos are never falsely dropped
+        }
+      })
+    );
+    if (deadIds.size > 0) {
+      biliRanked = biliRanked.filter((c) => !deadIds.has(c.id));
+    }
+  }
+
+  const ytPicked = pickDiverse(ytRanked, 5);
+  const biliPicked = pickDiverse(biliRanked, 5, ytPicked);
+  const selected: AnisongVideoCandidate[] = [...ytPicked, ...biliPicked];
 
   // For 2.5D franchises (Love Live / BanG Dream / Uma Musume / iM@S / etc.), guarantee up to 3 real
   // Live concert cuts are present in the final 10 recommendations if any were found!
@@ -2495,13 +2716,11 @@ export async function searchAnisongVideos(
     }
   }
 
-  // If one platform has fewer than 5 results, backfill remaining slots up to 10 from the other platform
+  // If one platform has fewer than 5 results, backfill remaining slots up to 10 from the other platform (preserving diversity cap)
   if (selected.length < 10) {
-    const pickedIds = new Set(selected.map((c) => c.id));
-    const overflow = [...ytRanked.slice(5), ...biliRanked.slice(5)]
-      .filter((c) => !pickedIds.has(c.id))
-      .sort((a, b) => b.score - a.score);
-    selected.push(...overflow.slice(0, 10 - selected.length));
+    const remainingPool = [...ytRanked, ...biliRanked].sort((a, b) => b.score - a.score);
+    const extra = pickDiverse(remainingPool, 10 - selected.length, selected);
+    selected.push(...extra);
   }
 
   selected.sort((a, b) => b.score - a.score);

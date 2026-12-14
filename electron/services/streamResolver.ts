@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import type { LocalMediaServer } from './mediaServer';
@@ -69,6 +70,152 @@ interface YtDlpJson {
   }>;
 }
 
+interface CachedResolveEntry {
+  result: ResolvedStream;
+  expiresAt: number;
+}
+
+const resolveCache = new Map<string, CachedResolveEntry>();
+const RESOLVE_CACHE_TTL_MS = 3 * 60 * 1000;
+
+function extractBilibiliCookieFromFile(cookieAuth?: CookieAuthConfig): string {
+  if (
+    cookieAuth?.mode === 'file' &&
+    cookieAuth.cookiesFilePath &&
+    fs.existsSync(cookieAuth.cookiesFilePath)
+  ) {
+    try {
+      const pairs: string[] = [];
+      const lines = fs.readFileSync(cookieAuth.cookiesFilePath, 'utf8').split(/\r?\n/);
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t || t.startsWith('#')) continue;
+        const parts = t.split('\t');
+        if (parts.length >= 7 && parts[0].toLowerCase().includes('bilibili.com')) {
+          pairs.push(`${parts[5]}=${parts.slice(6).join('\t')}`);
+        }
+      }
+      if (pairs.length > 0) return pairs.join('; ');
+    } catch {
+      // Ignore cookie parse error
+    }
+  }
+  return '';
+}
+
+function fastHttpsGetJson<T>(
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs = 3500
+): Promise<T | null> {
+  return new Promise((resolve) => {
+    const req = https.get(url, { headers, timeout: timeoutMs }, (res) => {
+      if ((res.statusCode ?? 0) >= 400) {
+        res.resume();
+        resolve(null);
+        return;
+      }
+      const chunks: Buffer[] = [];
+      res.on('data', (d: Buffer) => chunks.push(d));
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as T);
+        } catch {
+          resolve(null);
+        }
+      });
+      res.on('error', () => resolve(null));
+    });
+    req.on('error', () => resolve(null));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(null);
+    });
+  });
+}
+
+/**
+ * Ultra-fast (~300ms) native Bilibili DASH resolver when Bilibili cookies are available,
+ * skipping cold 23MB yt-dlp.exe PyInstaller unpacking. Falls back seamlessly to yt-dlp
+ * whenever <720p H.264 or cookies aren't present.
+ */
+async function tryFastBilibiliResolve(
+  rawUrl: string,
+  mediaServer: LocalMediaServer,
+  cookieAuth?: CookieAuthConfig
+): Promise<ResolvedStream | null> {
+  const bvMatch = /\b(BV[0-9A-Za-z]{10})\b/.exec(rawUrl);
+  if (!bvMatch?.[1]) return null;
+  const cookieHeader = extractBilibiliCookieFromFile(cookieAuth);
+  if (!cookieHeader || !/SESSDATA=/i.test(cookieHeader)) return null;
+
+  const bvid = bvMatch[1];
+  const apiHeaders: Record<string, string> = {
+    'User-Agent': DEFAULT_USER_AGENT,
+    Referer: 'https://www.bilibili.com/',
+    Origin: 'https://www.bilibili.com',
+    Cookie: cookieHeader,
+  };
+
+  const view = await fastHttpsGetJson<{
+    code?: number;
+    data?: {
+      title?: string;
+      duration?: number;
+      cid?: number;
+      pic?: string;
+      owner?: { name?: string };
+    };
+  }>(`https://api.bilibili.com/x/web-interface/view?bvid=${bvid}`, apiHeaders);
+  const cid = view?.data?.cid;
+  if (view?.code !== 0 || !cid) return null;
+
+  const play = await fastHttpsGetJson<{
+    code?: number;
+    data?: {
+      dash?: {
+        video?: Array<{ height?: number; codecs?: string; baseUrl?: string; base_url?: string }>;
+        audio?: Array<{ bandwidth?: number; baseUrl?: string; base_url?: string }>;
+      };
+    };
+  }>(
+    `https://api.bilibili.com/x/player/playurl?bvid=${bvid}&cid=${cid}&qn=80&fnval=16&fourk=0`,
+    apiHeaders
+  );
+  if (play?.code !== 0 || !play.data?.dash?.video?.length || !play.data?.dash?.audio?.length) {
+    return null;
+  }
+
+  // Strictly pick <=1080p H.264 (avc1) video + best AAC/M4A audio
+  const avcVideos = play.data.dash.video
+    .filter((v) => (v.codecs ?? '').toLowerCase().startsWith('avc1') && (v.height ?? 0) <= 1080)
+    .sort((a, b) => (b.height ?? 0) - (a.height ?? 0));
+  const bestVideo = avcVideos[0];
+  if (!bestVideo || (bestVideo.height ?? 0) < 720) return null;
+
+  const bestAudio = [...play.data.dash.audio].sort(
+    (a, b) => (b.bandwidth ?? 0) - (a.bandwidth ?? 0)
+  )[0];
+  const vUrl = bestVideo.baseUrl || bestVideo.base_url;
+  const aUrl = bestAudio?.baseUrl || bestAudio?.base_url;
+  if (!vUrl || !aUrl) return null;
+
+  const streamHeaders: Record<string, string> = {
+    'User-Agent': DEFAULT_USER_AGENT,
+    Referer: 'https://www.bilibili.com/',
+  };
+  const streamUrl = mediaServer.registerDashMux(vUrl, aUrl, streamHeaders);
+  return {
+    title: view.data?.title || bvid,
+    streamUrl,
+    duration: Number(view.data?.duration ?? 0),
+    isHls: false,
+    provider: 'bilibili',
+    artist: view.data?.owner?.name || undefined,
+    thumbnail: view.data?.pic || undefined,
+  };
+}
+
 export async function resolveOnlineStream(
   rawUrl: string,
   mediaServer: LocalMediaServer,
@@ -76,6 +223,13 @@ export async function resolveOnlineStream(
 ): Promise<ResolvedStream> {
   const trimmed = rawUrl.trim();
   const provider = detectProvider(trimmed);
+  const cacheKey = `${trimmed}|${cookieAuth?.mode ?? 'none'}|${cookieAuth?.browser ?? ''}|${
+    cookieAuth?.cookiesFilePath ?? ''
+  }`;
+  const cached = resolveCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.result;
+  }
 
   // Direct media links (.mp4 / .webm / .m3u8) can bypass yt-dlp and go straight through local CORS proxy
   if (/\.(mp4|webm|m3u8)(\?.*)?$/i.test(trimmed)) {
@@ -91,6 +245,18 @@ export async function resolveOnlineStream(
     };
   }
 
+  // Fast path (~300ms): native Bilibili 1080p H.264 DASH resolve without cold yt-dlp.exe unpack
+  if (provider === 'bilibili') {
+    const fastBili = await tryFastBilibiliResolve(trimmed, mediaServer, cookieAuth);
+    if (fastBili) {
+      resolveCache.set(cacheKey, {
+        result: fastBili,
+        expiresAt: Date.now() + RESOLVE_CACHE_TTL_MS,
+      });
+      return fastBili;
+    }
+  }
+
   const ytDlpBin = findYtDlpBinary();
   // Strictly prefer H.264 (avc1) <=1080p + AAC/M4A so Chromium decodes 100% via GPU
   // without HEVC 10-bit black screens (Bilibili 4K) or broken AV1 mid-stream seeking (YouTube)
@@ -103,6 +269,9 @@ export async function resolveOnlineStream(
     '--dump-single-json',
     '--no-playlist',
     '--no-warnings',
+    '--no-check-certificates',
+    '--socket-timeout',
+    '10',
     '-f',
     formatSelector,
   ];
@@ -217,7 +386,7 @@ export async function resolveOnlineStream(
       info.requested_formats[1].url,
       headers
     );
-    return {
+    const resolved: ResolvedStream = {
       title: info.title ?? trimmed,
       streamUrl,
       duration: Number(info.duration ?? 0),
@@ -226,6 +395,11 @@ export async function resolveOnlineStream(
       artist: metaArtist || undefined,
       thumbnail: metaThumb || undefined,
     };
+    resolveCache.set(cacheKey, {
+      result: resolved,
+      expiresAt: Date.now() + RESOLVE_CACHE_TTL_MS,
+    });
+    return resolved;
   }
 
   // Case 2: Single muxed progressive MP4/WebM or HLS stream
@@ -240,7 +414,7 @@ export async function resolveOnlineStream(
   // Always route through LocalMediaServer so Chromium WebGL gets clean CORS headers & Range seeking
   const streamUrl = mediaServer.registerProxy(directUrl, headers);
 
-  return {
+  const resolved: ResolvedStream = {
     title: info.title ?? trimmed,
     streamUrl,
     duration: Number(info.duration ?? 0),
@@ -249,4 +423,9 @@ export async function resolveOnlineStream(
     artist: metaArtist || undefined,
     thumbnail: metaThumb || undefined,
   };
+  resolveCache.set(cacheKey, {
+    result: resolved,
+    expiresAt: Date.now() + RESOLVE_CACHE_TTL_MS,
+  });
+  return resolved;
 }

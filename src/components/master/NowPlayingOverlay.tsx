@@ -188,31 +188,54 @@ const OverlayCard: React.FC<OverlayCardProps> = ({
     });
   };
 
-  const clampedOpacity = Math.max(0.05, Math.min(1, glassOpacity));
+  const clampedOpacity = Math.max(0, Math.min(1, glassOpacity));
   const useLightGlass = glassTheme === 'light';
   const combinedScale = Math.max(0.05, stageScale * scale);
-  const blurPx = Math.max(6, Math.round(22 * combinedScale));
+  // Scale blur & saturation proportionally to BOTH glassOpacity AND combinedScale (without an
+  // inflated min floor!) so Preview and 1080p External Output match 100% visually, and low
+  // opacity (0%-10%) stays crystal-clear transparent instead of turning into a muddy frosted slab.
+  const canonicalBlur =
+    clampedOpacity <= 0.001 ? 0 : 18 * Math.pow(clampedOpacity, 0.9);
+  const blurPx =
+    canonicalBlur <= 0
+      ? 0
+      : Math.max(0.5, Math.round(canonicalBlur * combinedScale * 10) / 10);
+  const satPct = Math.round(100 + clampedOpacity * 35);
+  const backdropValue =
+    blurPx > 0 ? `blur(${blurPx}px) saturate(${satPct}%)` : 'none';
 
   const glassStyle: React.CSSProperties = useLightGlass
     ? {
         backgroundColor: `rgba(244, 247, 252, ${clampedOpacity})`,
-        borderColor: `rgba(255, 255, 255, ${Math.min(0.85, clampedOpacity + 0.25)})`,
-        boxShadow: `0 12px 36px rgba(15, 23, 42, ${Math.min(0.35, clampedOpacity * 0.42)})`,
-        backdropFilter: `blur(${blurPx}px) saturate(140%)`,
-        WebkitBackdropFilter: `blur(${blurPx}px) saturate(140%)`,
+        borderColor: `rgba(255, 255, 255, ${Math.min(0.85, clampedOpacity * 0.72)})`,
+        boxShadow:
+          clampedOpacity > 0.02
+            ? `0 12px 32px rgba(15, 23, 42, ${Math.min(0.32, clampedOpacity * 0.34)})`
+            : 'none',
+        backdropFilter: backdropValue,
+        WebkitBackdropFilter: backdropValue,
       }
     : {
         backgroundColor: `rgba(15, 23, 36, ${clampedOpacity})`,
-        borderColor: `rgba(255, 255, 255, ${Math.min(0.45, clampedOpacity * 0.4 + 0.12)})`,
-        boxShadow: `0 14px 40px rgba(0, 0, 0, ${Math.min(0.65, clampedOpacity * 0.72)})`,
-        backdropFilter: `blur(${blurPx}px) saturate(140%)`,
-        WebkitBackdropFilter: `blur(${blurPx}px) saturate(140%)`,
+        borderColor: `rgba(255, 255, 255, ${Math.min(0.45, clampedOpacity * 0.45)})`,
+        boxShadow:
+          clampedOpacity > 0.02
+            ? `0 14px 36px rgba(0, 0, 0, ${Math.min(0.6, clampedOpacity * 0.62)})`
+            : 'none',
+        backdropFilter: backdropValue,
+        WebkitBackdropFilter: backdropValue,
       };
 
   const titleColor = useLightGlass ? '#0f172a' : '#f8fafc';
   const artistColor = useLightGlass ? '#334155' : '#cbd5e1';
   const nowPlayingColor = useLightGlass ? '#e11d48' : '#fb7185';
   const metaColor = useLightGlass ? '#334155' : '#cbd5e1';
+  const subtleTextShadow =
+    clampedOpacity < 0.25
+      ? useLightGlass
+        ? '0 1px 6px rgba(255,255,255,0.75)'
+        : '0 2px 8px rgba(0,0,0,0.85)'
+      : undefined;
 
   return (
     <div
@@ -402,14 +425,19 @@ const OverlayCard: React.FC<OverlayCardProps> = ({
           <div onDoubleClick={openEditor}>
             <div
               className="font-bold truncate leading-tight"
-              style={{ color: titleColor, fontSize: '38px' }}
+              style={{ color: titleColor, fontSize: '38px', textShadow: subtleTextShadow }}
             >
               {track.title}
             </div>
             {track.artist && (
               <div
                 className="truncate leading-tight"
-                style={{ color: artistColor, fontSize: '25px', marginTop: '4px' }}
+                style={{
+                  color: artistColor,
+                  fontSize: '25px',
+                  marginTop: '4px',
+                  textShadow: subtleTextShadow,
+                }}
               >
                 {track.artist}
               </div>

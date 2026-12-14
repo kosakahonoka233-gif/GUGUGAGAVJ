@@ -125,6 +125,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
   const recoveryAttemptRef = useRef<number>(0);
   const recoveryInFlightRef = useRef<boolean>(false);
   const stallTimerRef = useRef<number | null>(null);
+  const playRetryTimerRef = useRef<number | null>(null);
   const lastTimeEmitMsRef = useRef<number>(0);
   const lastEmittedTimeRef = useRef<number>(-1);
   const resolveSeqRef = useRef<number>(0);
@@ -324,6 +325,31 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
   const accent = ACCENT_STYLES[deck.accentColor];
   const isIdleThrottled = deck.opacity === 0 && deck.audio.muted && !deck.audio.cueEnabled;
 
+  // Reliably kick HTMLVideoElement playback (handles cross-window Shazam import + transient AbortError)
+  const ensureVideoPlaying = (video: HTMLVideoElement | null, retriesLeft = 2) => {
+    if (!video) return;
+    const liveDeck = useVJStore.getState().decks[deckId];
+    if (!liveDeck.isPlaying || !liveDeck.sourceUrl || liveDeck.sourceType === 'image') return;
+    if (liveDeck.sourceUrl.startsWith('capture://')) return;
+    audioEngine.attachDeckVideo(deckId, video);
+    void audioEngine.resume();
+    const p = video.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (retriesLeft > 0) {
+          if (playRetryTimerRef.current) window.clearTimeout(playRetryTimerRef.current);
+          playRetryTimerRef.current = window.setTimeout(() => {
+            playRetryTimerRef.current = null;
+            const curV = videoRef.current;
+            if (curV && curV.paused) {
+              ensureVideoPlaying(curV, retriesLeft - 1);
+            }
+          }, 260);
+        }
+      });
+    }
+  };
+
   // Keep HTMLVideoElement synchronized with store transport state & Web Audio Engine
   useEffect(() => {
     const video = videoRef.current;
@@ -336,12 +362,12 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
       return;
     }
     if (deck.isPlaying) {
-      audioEngine.attachDeckVideo(deckId, video);
-      void audioEngine.resume();
-      video.play().catch(() => {
-        // Ignore autoplay interruption
-      });
+      ensureVideoPlaying(video, 2);
     } else {
+      if (playRetryTimerRef.current) {
+        window.clearTimeout(playRetryTimerRef.current);
+        playRetryTimerRef.current = null;
+      }
       video.pause();
     }
   }, [deck.isPlaying, deck.sourceUrl, deckId, isImage]);
@@ -463,10 +489,11 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
     return () => clearInterval(timer);
   }, [isOffscreen, deckId]);
 
-  // Clean up object URL and stall watchdog on unmount
+  // Clean up object URL and timers on unmount
   useEffect(() => {
     return () => {
       if (stallTimerRef.current) window.clearTimeout(stallTimerRef.current);
+      if (playRetryTimerRef.current) window.clearTimeout(playRetryTimerRef.current);
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
       }
@@ -559,12 +586,17 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
       return;
     }
     clearStallTimer();
+    const curV = videoRef.current;
+    // Allow generous 10s grace during initial cold TLS/FFmpeg handshake so we NEVER abort
+    // a healthy first load right before its first frame arrives; 5s once already playing.
+    const graceMs =
+      !curV || curV.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ? 10000 : 5000;
     stallTimerRef.current = window.setTimeout(() => {
       const v = videoRef.current;
-      if (v && deck.isPlaying && v.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+      if (v && useVJStore.getState().decks[deckId].isPlaying && v.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
         void triggerSilentRecovery();
       }
-    }, 4500);
+    }, graceMs);
   };
 
   const loadLocalFile = async (file: File) => {
@@ -684,7 +716,16 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
       setUrlInput('');
     } catch (err) {
       if (seq !== resolveSeqRef.current) return;
-      setLoadError(err instanceof Error ? err.message : 'Failed to resolve stream URL');
+      const rawMsg = err instanceof Error ? err.message : 'Failed to resolve stream URL';
+      const cleanedMsg = rawMsg
+        .replace(/^Error invoking remote method '[^']+':\s*/i, '')
+        .replace(/^Error:\s*/i, '')
+        .trim();
+      setLoadError(
+        /deleted or geo-restricted/i.test(cleanedMsg)
+          ? 'Bilibili video deleted or geo-restricted (try another candidate or Web Capture)'
+          : cleanedMsg
+      );
       setFailedUrl(targetUrl);
     } finally {
       if (seq === resolveSeqRef.current) {
@@ -1061,9 +1102,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
               setDeckTime(deckId, seekOffsetRef.current + v.currentTime, bestDur);
             }
             if (deck.isPlaying) {
-              audioEngine.attachDeckVideo(deckId, v);
-              void audioEngine.resume();
-              v.play().catch(() => {});
+              ensureVideoPlaying(v, 2);
             }
           }}
           onSeeked={(e) => {
@@ -1085,18 +1124,21 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
             clearStallTimer();
             const v = e.currentTarget;
             if (deck.isPlaying && v.paused) {
-              audioEngine.attachDeckVideo(deckId, v);
-              void audioEngine.resume();
-              v.play().catch(() => {});
+              ensureVideoPlaying(v, 2);
             }
           }}
           onCanPlay={(e) => {
             clearStallTimer();
             const v = e.currentTarget;
             if (deck.isPlaying && v.paused) {
-              audioEngine.attachDeckVideo(deckId, v);
-              void audioEngine.resume();
-              v.play().catch(() => {});
+              ensureVideoPlaying(v, 2);
+            }
+          }}
+          onCanPlayThrough={(e) => {
+            clearStallTimer();
+            const v = e.currentTarget;
+            if (deck.isPlaying && v.paused) {
+              ensureVideoPlaying(v, 2);
             }
           }}
           onPlaying={() => {

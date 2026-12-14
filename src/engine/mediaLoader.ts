@@ -56,8 +56,13 @@ export function attachMediaSource(
     };
   }
 
-  video.src = url;
-  video.load();
+  // Assigning `video.src` automatically starts loading per HTMLMediaElement spec;
+  // calling `video.load()` right after aborts the initial `/mux` HTTP request and spawns a duplicate FFmpeg!
+  if (video.src !== url) {
+    video.src = url;
+  } else {
+    video.load();
+  }
 
   return {
     destroy: () => {

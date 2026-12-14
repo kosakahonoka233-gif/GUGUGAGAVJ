@@ -185,7 +185,7 @@ export const MasterMonitor: React.FC = () => {
                   </div>
                   <input
                     type="range"
-                    min={0.05}
+                    min={0}
                     max={1}
                     step={0.05}
                     value={ts.prefs.nowPlayingOpacity}
