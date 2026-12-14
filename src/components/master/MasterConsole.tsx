@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftRight, LayoutGrid, Play, RotateCcw, Sliders, Wand2 } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useVJStore } from '../../store/useVJStore';
 import { MidiLearnable } from '../midi/MidiLearnable';
 import type {
@@ -39,8 +40,28 @@ const DECK_LIST: { id: DeckId; color: string }[] = [
 export const MasterConsole: React.FC = () => {
   const { t } = useTranslation();
   const viewMode = useVJStore((s) => s.viewMode);
-  const decks = useVJStore((s) => s.decks);
-  const master = useVJStore((s) => s.master);
+  // Select only deck opacities & mixer fields (never deck.currentTime or master.fps!)
+  // so MasterConsole performs ZERO React re-renders during steady 60fps video playback.
+  const deckOpacities = useVJStore(
+    useShallow((s) => ({
+      A: s.decks.A.opacity,
+      B: s.decks.B.opacity,
+      C: s.decks.C.opacity,
+      D: s.decks.D.opacity,
+    }))
+  );
+  const master = useVJStore(
+    useShallow((s) => ({
+      layoutMode: s.master.layoutMode,
+      splitPair: s.master.splitPair,
+      crossfader: s.master.crossfader,
+      crossfaderLeft: s.master.crossfaderLeft,
+      crossfaderRight: s.master.crossfaderRight,
+      transitionType: s.master.transitionType,
+      masterOpacity: s.master.masterOpacity,
+      activeFilters: s.master.activeFilters,
+    }))
+  );
   const setCrossfader = useVJStore((s) => s.setCrossfader);
   const setCrossfaderDecks = useVJStore((s) => s.setCrossfaderDecks);
   const setTransitionType = useVJStore((s) => s.setTransitionType);
@@ -250,12 +271,12 @@ export const MasterConsole: React.FC = () => {
                     min={0}
                     max={1}
                     step={0.01}
-                    value={decks[id].opacity}
+                    value={deckOpacities[id]}
                     onChange={(e) => setDeckOpacity(id, Number(e.target.value))}
                     className="vj-fader flex-1"
                   />
                   <span className="font-mono text-slate-400 w-7 text-right">
-                    {Math.round(decks[id].opacity * 100)}%
+                    {Math.round(deckOpacities[id] * 100)}%
                   </span>
                 </label>
               </MidiLearnable>

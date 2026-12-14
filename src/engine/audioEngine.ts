@@ -75,8 +75,32 @@ class VJAudioEngine {
     cueEl.srcObject = this.cueDest.stream;
     this.cueAudioEl = cueEl;
 
-    this.unsubscribeStore = useVJStore.subscribe(() => {
-      this.syncAllDecks();
+    let prevState = useVJStore.getState();
+    this.unsubscribeStore = useVJStore.subscribe((nextState) => {
+      const pm = prevState.master;
+      const nm = nextState.master;
+      const masterAudioChanged =
+        pm.blackout !== nm.blackout ||
+        pm.outputSource !== nm.outputSource ||
+        pm.layoutMode !== nm.layoutMode ||
+        pm.crossfader !== nm.crossfader ||
+        pm.crossfaderLeft !== nm.crossfaderLeft ||
+        pm.crossfaderRight !== nm.crossfaderRight;
+
+      if (masterAudioChanged) {
+        prevState = nextState;
+        this.syncAllDecks();
+        return;
+      }
+
+      for (const deckId of this.strips.keys()) {
+        const pd = prevState.decks[deckId];
+        const nd = nextState.decks[deckId];
+        if (pd.audio !== nd.audio || pd.opacity !== nd.opacity) {
+          this.syncDeck(deckId);
+        }
+      }
+      prevState = nextState;
     });
 
     return ctx;

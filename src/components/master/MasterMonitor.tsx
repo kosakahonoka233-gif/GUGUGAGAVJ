@@ -10,6 +10,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useVJStore } from '../../store/useVJStore';
 import { WebGLCompositor } from '../../engine/webglCompositor';
 import { OutputBroadcaster } from '../../engine/outputSync';
@@ -18,10 +19,37 @@ import { useImageLayers } from '../../engine/ImageLayersManager';
 import { MidiLearnable } from '../midi/MidiLearnable';
 import { StageOverlayLayer } from './StageOverlayLayer';
 
+const MasterFpsBadge: React.FC = () => {
+  const fps = useVJStore((s) => s.master.fps);
+  const qualityPreset = useVJStore((s) => s.master.qualityPreset);
+  return (
+    <span className="px-1.5 py-0.5 rounded bg-black/75 border border-white/10">
+      {qualityPreset === 'performance' ? '1920×1080' : '1280×720'} · {fps}fps
+    </span>
+  );
+};
+
 export const MasterMonitor: React.FC = () => {
   const { t } = useTranslation();
-  const master = useVJStore((s) => s.master);
-  const decks = useVJStore((s) => s.decks);
+  const master = useVJStore(
+    useShallow((s) => ({
+      blackout: s.master.blackout,
+      outputWindowOpen: s.master.outputWindowOpen,
+      qualityPreset: s.master.qualityPreset,
+      outputSource: s.master.outputSource,
+      crossfader: s.master.crossfader,
+      crossfaderLeft: s.master.crossfaderLeft,
+      crossfaderRight: s.master.crossfaderRight,
+    }))
+  );
+  const hasAnyVideo = useVJStore((s) =>
+    Boolean(
+      s.decks.A.sourceUrl ||
+        s.decks.B.sourceUrl ||
+        s.decks.C.sourceUrl ||
+        s.decks.D.sourceUrl
+    )
+  );
   const toggleBlackout = useVJStore((s) => s.toggleBlackout);
   const setLiveFps = useVJStore((s) => s.setLiveFps);
   const ts = useTrackSense();
@@ -33,10 +61,6 @@ export const MasterMonitor: React.FC = () => {
   const [showGlassMenu, setShowGlassMenu] = useState(false);
 
   const visibleLayerCount = layers.filter((l) => l.visible).length;
-
-  const hasAnyVideo = Boolean(
-    decks.A.sourceUrl || decks.B.sourceUrl || decks.C.sourceUrl || decks.D.sourceUrl
-  );
 
   useEffect(() => {
     const unsub = window.luminaAPI?.onLayersWindowStatus((isOpen) => {
@@ -301,10 +325,7 @@ export const MasterMonitor: React.FC = () => {
 
         {/* Bottom HUD */}
         <div className="absolute bottom-2 left-2 right-2 z-30 flex items-center justify-between text-[10px] font-mono text-slate-300 pointer-events-none">
-          <span className="px-1.5 py-0.5 rounded bg-black/75 border border-white/10">
-            {master.qualityPreset === 'performance' ? '1920×1080' : '1280×720'} ·{' '}
-            {master.fps}fps
-          </span>
+          <MasterFpsBadge />
           <span className="px-1.5 py-0.5 rounded bg-black/75 border border-white/10">
             {master.outputSource === 'PGM'
               ? `XFADE ${master.crossfaderLeft} ${Math.round((1 - master.crossfader) * 100)}% / ${master.crossfaderRight} ${Math.round(master.crossfader * 100)}%`

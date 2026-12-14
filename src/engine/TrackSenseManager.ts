@@ -259,32 +259,7 @@ class TrackSenseManager {
         const msg = ev.data;
         if (!msg) return;
         if (msg.type === 'request-sync') {
-          // Track dominant playing VJ deck (>50% in Mix) & mirror blackout flips to Projector NowPlaying
-    let prevBlackout = useVJStore.getState().master.blackout;
-    let prevDeckSig = '';
-    this.unsubs.push(
-      useVJStore.subscribe((storeState) => {
-        const blackoutChanged = storeState.master.blackout !== prevBlackout;
-        prevBlackout = storeState.master.blackout;
-
-        const primaryId = this.computePrimaryPlayingDeckId(storeState);
-        const primaryDeck = primaryId ? storeState.decks[primaryId] : null;
-        const meta = primaryDeck?.nowPlayingMeta ?? null;
-        const nextSig = primaryId
-          ? `${primaryId}|${primaryDeck?.sourceUrl ?? ''}|${meta?.title ?? ''}|${meta?.artist ?? ''}|${meta?.artworkDataUrl ?? ''}`
-          : '';
-
-        if (nextSig !== prevDeckSig) {
-          prevDeckSig = nextSig;
-          this.syncNowPlayingFromDecks(storeState);
-        } else if (blackoutChanged) {
           this.broadcastSync();
-        }
-      })
-    );
-
-    this.syncNowPlayingFromDecks(useVJStore.getState());
-    this.broadcastSync();
         } else if (msg.type === 'shazam-track' && msg.track?.title) {
           this.reportShazamTrack(msg.track);
         }
@@ -369,31 +344,6 @@ class TrackSenseManager {
     for (const fn of this.listeners) {
       fn();
     }
-    // Track dominant playing VJ deck (>50% in Mix) & mirror blackout flips to Projector NowPlaying
-    let prevBlackout = useVJStore.getState().master.blackout;
-    let prevDeckSig = '';
-    this.unsubs.push(
-      useVJStore.subscribe((storeState) => {
-        const blackoutChanged = storeState.master.blackout !== prevBlackout;
-        prevBlackout = storeState.master.blackout;
-
-        const primaryId = this.computePrimaryPlayingDeckId(storeState);
-        const primaryDeck = primaryId ? storeState.decks[primaryId] : null;
-        const meta = primaryDeck?.nowPlayingMeta ?? null;
-        const nextSig = primaryId
-          ? `${primaryId}|${primaryDeck?.sourceUrl ?? ''}|${meta?.title ?? ''}|${meta?.artist ?? ''}|${meta?.artworkDataUrl ?? ''}`
-          : '';
-
-        if (nextSig !== prevDeckSig) {
-          prevDeckSig = nextSig;
-          this.syncNowPlayingFromDecks(storeState);
-        } else if (blackoutChanged) {
-          this.broadcastSync();
-        }
-      })
-    );
-
-    this.syncNowPlayingFromDecks(useVJStore.getState());
     this.broadcastSync();
   }
 

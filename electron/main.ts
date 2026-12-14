@@ -7,10 +7,7 @@ import {
   resolveOnlineStream,
   type CookieAuthConfig,
 } from './services/streamResolver';
-import {
-  recognizeAudioWav,
-  searchAnisongVideos,
-} from './services/shazamService';
+import { shazamWorkerClient } from './services/shazamWorkerClient';
 import {
   proLinkService,
   type ProLinkBeatEvent,
@@ -20,19 +17,41 @@ import {
   type ProLinkTrackLoadedEvent,
 } from './services/ProLinkService';
 
-// Enable hardware-accelerated video decode, zero-copy GPU textures, and bounded heap
+// Enable hardware-accelerated GPU video decode, zero-copy GPU textures, and smooth frame pacing
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-accelerated-video-decode');
+app.commandLine.appendSwitch('enable-gpu-memory-buffer-video-frames');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 // Prevent Windows 10/11 from suspending Chromium rendering on windows behind mainWindow
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512');
-app.commandLine.appendSwitch(
-  'enable-features',
-  'VaapiVideoDecoder,PlatformHEVCDecoderSupport,CanvasOopRasterization'
-);
+// Generous V8 heap ceiling avoids premature major Mark-Sweep-Compact GC frame-drop pauses
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=1024');
+
+if (process.platform === 'win32') {
+  // Force ANGLE D3D11 + D3D11VA hardware video decoding (NVDEC / QuickSync / AMD VCN)
+  // so decoded video frames copy GPU-to-GPU straight into WebGL2 textures without CPU readback.
+  app.commandLine.appendSwitch('use-angle', 'd3d11');
+  app.commandLine.appendSwitch(
+    'enable-hardware-overlays',
+    'single-fullscreen,single-on-top,underlay'
+  );
+  app.commandLine.appendSwitch(
+    'enable-features',
+    'D3D11VideoDecoder,PlatformHEVCDecoderSupport,CanvasOopRasterization,DirectCompositionVideoOverlays'
+  );
+} else if (process.platform === 'linux') {
+  app.commandLine.appendSwitch(
+    'enable-features',
+    'VaapiVideoDecoder,PlatformHEVCDecoderSupport,CanvasOopRasterization'
+  );
+} else {
+  app.commandLine.appendSwitch(
+    'enable-features',
+    'PlatformHEVCDecoderSupport,CanvasOopRasterization'
+  );
+}
 
 let mainWindow: BrowserWindow | null = null;
 let outputWindow: BrowserWindow | null = null;
@@ -337,8 +356,18 @@ function createOrToggleShazamWindow(): boolean {
 
   void shazamWindow.loadURL(shazamUrl);
 
+  // Lazily pre-warm the persistent Shazam daemon in the isolated low-priority UtilityProcess
+  // right after the window renders so clicking "Listen" has ZERO PyInstaller unpack or CPU spike.
+  const warmupTimer = setTimeout(() => {
+    if (shazamWindow && !shazamWindow.isDestroyed()) {
+      shazamWorkerClient.warmup();
+    }
+  }, 450);
+
   shazamWindow.on('closed', () => {
+    clearTimeout(warmupTimer);
     shazamWindow = null;
+    shazamWorkerClient.shutdownDaemon();
     mainWindow?.webContents.send('shazam:window-status', false);
   });
 
@@ -490,13 +519,19 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('shazam:recognize-wav', async (_event, wavBytes: Uint8Array) => {
-    return recognizeAudioWav(wavBytes);
+    return shazamWorkerClient.recognizeAudioWav(wavBytes);
   });
 
   ipcMain.handle(
     'shazam:search-videos',
     async (_event, title: string, artist: string, customQuery?: string, album?: string) => {
-      return searchAnisongVideos(title, artist, customQuery, cookieAuthConfig, album);
+      return shazamWorkerClient.searchAnisongVideos(
+        title,
+        artist,
+        customQuery,
+        cookieAuthConfig,
+        album
+      );
     }
   );
 
@@ -1173,6 +1208,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   void proLinkService.disconnect();
+  shazamWorkerClient.stop();
   mediaServer.stop();
 });
 

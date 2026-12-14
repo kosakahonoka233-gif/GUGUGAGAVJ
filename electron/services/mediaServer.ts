@@ -79,6 +79,9 @@ export class LocalMediaServer {
   private activeFfmpeg = new Set<ChildProcessWithoutNullStreams>();
   private cacheDir = path.join(os.tmpdir(), 'gugugaga-vj-cache');
   private cachedFilesOrder: string[] = [];
+  private cacheDelayTimers = new Set<NodeJS.Timeout>();
+  private cacheQueue: Array<{ token: string; entry: MuxEntry }> = [];
+  private cacheRunning = false;
 
   private static readonly MAX_CACHE_FILES = 8;
 
@@ -157,12 +160,45 @@ export class LocalMediaServer {
       cacheProc: null,
     };
     this.muxTokens.set(token, entry);
-    // Start zero-transcode background SSD cache so live club playback never drops on Wi-Fi hiccups
-    this.startBackgroundDashCache(token, entry);
+    // Delay & serialize background zero-transcode SSD cache so newly loaded decks never
+    // compete with live video playback handshake or saturate network/disk I/O.
+    const delayTimer = setTimeout(() => {
+      this.cacheDelayTimers.delete(delayTimer);
+      if (!this.muxTokens.has(token) || entry.cacheReady || entry.cacheProc) return;
+      this.enqueueBackgroundDashCache(token, entry);
+    }, 3500);
+    this.cacheDelayTimers.add(delayTimer);
     return `http://127.0.0.1:${this.port}/mux?id=${token}`;
   }
 
-  private startBackgroundDashCache(token: string, entry: MuxEntry): void {
+  private enqueueBackgroundDashCache(token: string, entry: MuxEntry): void {
+    this.cacheQueue.push({ token, entry });
+    if (!this.cacheRunning) {
+      this.drainBackgroundDashCacheQueue();
+    }
+  }
+
+  private drainBackgroundDashCacheQueue(): void {
+    if (this.cacheRunning) return;
+    while (this.cacheQueue.length > 0) {
+      const next = this.cacheQueue.shift()!;
+      if (!this.muxTokens.has(next.token) || next.entry.cacheReady || next.entry.cacheProc) {
+        continue;
+      }
+      this.cacheRunning = true;
+      this.startBackgroundDashCache(next.token, next.entry, () => {
+        this.cacheRunning = false;
+        this.drainBackgroundDashCacheQueue();
+      });
+      return;
+    }
+  }
+
+  private startBackgroundDashCache(
+    token: string,
+    entry: MuxEntry,
+    onDone: () => void
+  ): void {
     this.ensureCacheDir();
     const ffmpegBin = resolveFfmpegPath();
     const tmpOut = path.join(this.cacheDir, `${token}.part.mp4`);
@@ -201,15 +237,28 @@ export class LocalMediaServer {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
+    proc.stdout.resume();
+    proc.stderr.resume();
     if (proc.pid) {
       try {
-        os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+        os.setPriority(proc.pid, os.constants.priority.PRIORITY_LOW);
       } catch {
-        // Ignore priority error
+        try {
+          os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+        } catch {
+          // Ignore priority error
+        }
       }
     }
     entry.cacheProc = proc;
     this.activeFfmpeg.add(proc);
+
+    let finished = false;
+    const finishOnce = () => {
+      if (finished) return;
+      finished = true;
+      onDone();
+    };
 
     proc.on('close', (code) => {
       this.activeFfmpeg.delete(proc);
@@ -231,11 +280,13 @@ export class LocalMediaServer {
           // Ignore cleanup
         }
       }
+      finishOnce();
     });
 
     proc.on('error', () => {
       this.activeFfmpeg.delete(proc);
       entry.cacheProc = null;
+      finishOnce();
     });
   }
 
@@ -260,6 +311,8 @@ export class LocalMediaServer {
   }
 
   private handleRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
+    // Disable TCP Nagle coalescing on localhost streams to prevent 40-200ms chunk stalls on Windows
+    req.socket?.setNoDelay(true);
     this.setCorsHeaders(res);
 
     if (req.method === 'OPTIONS') {
@@ -415,14 +468,14 @@ export class LocalMediaServer {
         'Content-Length': end - start + 1,
         'Content-Type': contentType,
       });
-      fs.createReadStream(filePath, { start, end }).pipe(res);
+      fs.createReadStream(filePath, { start, end, highWaterMark: 256 * 1024 }).pipe(res);
     } else {
       res.writeHead(200, {
         'Content-Length': totalSize,
         'Accept-Ranges': 'bytes',
         'Content-Type': contentType,
       });
-      fs.createReadStream(filePath).pipe(res);
+      fs.createReadStream(filePath, { highWaterMark: 256 * 1024 }).pipe(res);
     }
   }
 
@@ -469,6 +522,7 @@ export class LocalMediaServer {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
+    proc.stderr.resume();
     this.activeFfmpeg.add(proc);
 
     proc.stdout.pipe(res);
@@ -516,12 +570,30 @@ export class LocalMediaServer {
     const headerArg = headerLines ? `${headerLines}\r\n` : '';
 
     const args: string[] = ['-loglevel', 'error', '-fflags', '+genpts+discardcorrupt'];
-    args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
+    args.push(
+      '-thread_queue_size',
+      '1024',
+      '-reconnect',
+      '1',
+      '-reconnect_delay_max',
+      '3',
+      '-rw_timeout',
+      '15000000'
+    );
     if (headerArg) args.push('-headers', headerArg);
     if (startSeconds > 0) args.push('-ss', startSeconds.toFixed(2));
     args.push('-i', entry.videoUrl);
 
-    args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
+    args.push(
+      '-thread_queue_size',
+      '1024',
+      '-reconnect',
+      '1',
+      '-reconnect_delay_max',
+      '3',
+      '-rw_timeout',
+      '15000000'
+    );
     if (headerArg) args.push('-headers', headerArg);
     if (startSeconds > 0) args.push('-ss', startSeconds.toFixed(2));
     args.push('-i', entry.audioUrl);
@@ -551,6 +623,7 @@ export class LocalMediaServer {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
+    proc.stderr.resume();
     this.activeFfmpeg.add(proc);
 
     let sentHeader = false;
@@ -624,6 +697,12 @@ export class LocalMediaServer {
   }
 
   stop(): void {
+    for (const t of this.cacheDelayTimers) {
+      clearTimeout(t);
+    }
+    this.cacheDelayTimers.clear();
+    this.cacheQueue = [];
+    this.cacheRunning = false;
     for (const proc of this.activeFfmpeg) {
       if (!proc.killed) proc.kill('SIGTERM');
     }

@@ -120,6 +120,8 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
   const recoveryAttemptRef = useRef<number>(0);
   const recoveryInFlightRef = useRef<boolean>(false);
   const stallTimerRef = useRef<number | null>(null);
+  const lastTimeEmitMsRef = useRef<number>(0);
+  const lastEmittedTimeRef = useRef<number>(-1);
   const resolveSeqRef = useRef<number>(0);
   const resolveAndLoadUrlRef = useRef<
     (
@@ -789,6 +791,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
           ref={videoRef}
           crossOrigin="anonymous"
           playsInline
+          preload="auto"
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
             const reportedDur =
@@ -854,7 +857,23 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
                 ? seekOffsetRef.current + v.duration
                 : 0;
             const bestDur = Math.max(knownDurationRef.current, reportedDur, deck.duration);
-            setDeckTime(deckId, seekOffsetRef.current + v.currentTime, bestDur);
+            const absTime = seekOffsetRef.current + v.currentTime;
+            const nowMs = performance.now();
+            if (
+              nowMs - lastTimeEmitMsRef.current < 220 &&
+              bestDur === deck.duration
+            ) {
+              return;
+            }
+            if (
+              Math.abs(absTime - lastEmittedTimeRef.current) < 0.1 &&
+              bestDur === deck.duration
+            ) {
+              return;
+            }
+            lastTimeEmitMsRef.current = nowMs;
+            lastEmittedTimeRef.current = absTime;
+            setDeckTime(deckId, absTime, bestDur);
           }}
           onEnded={(e) => {
             if (isServerSeekable && deck.isLooping && seekOffsetRef.current > 0) {

@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Disc3,
 } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useVJStore } from '../../store/useVJStore';
 import { setAppLocale } from '../../i18n';
 import { useTheme } from '../../utils/theme';
@@ -32,19 +33,75 @@ const LOCALES: { code: SupportedLocale; label: string }[] = [
   { code: 'en-US', label: 'EN' },
 ];
 
+const TelemetryHud: React.FC = () => {
+  const fps = useVJStore((s) => s.master.fps);
+  const [metrics, setMetrics] = useState<{ cpuPercent: number; memoryMb: number } | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!window.luminaAPI?.getAppMetrics) return;
+    let active = true;
+    const poll = async () => {
+      // Skip Windows kernel working-set scan when the 2xl HUD is hidden or window minimized
+      if (document.hidden || window.innerWidth < 1536) return;
+      try {
+        const m = await window.luminaAPI?.getAppMetrics();
+        if (active && m) setMetrics(m);
+      } catch {
+        // Ignore transient metric read error
+      }
+    };
+    void poll();
+    const timer = setInterval(() => void poll(), 4000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  return (
+    <div className="hidden 2xl:flex items-center gap-1.5 px-2 py-1 rounded bg-studio-bg border border-studio-border text-[11px] font-mono text-slate-400 whitespace-nowrap shrink-0">
+      <Cpu className="w-3.5 h-3.5 text-neon-cyan shrink-0" />
+      <span className="text-slate-200">{fps} FPS</span>
+      {metrics && (
+        <>
+          <span className="text-slate-600">|</span>
+          <span
+            className={
+              metrics.cpuPercent > 30 ? 'text-neon-amber' : 'text-neon-emerald'
+            }
+          >
+            {metrics.cpuPercent.toFixed(0)}% CPU
+          </span>
+          <span className="text-slate-600">|</span>
+          <span
+            className={metrics.memoryMb > 750 ? 'text-red-400' : 'text-slate-300'}
+          >
+            {metrics.memoryMb} MB
+          </span>
+        </>
+      )}
+    </div>
+  );
+};
+
 export const TopToolbar: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useTheme();
   const viewMode = useVJStore((s) => s.viewMode);
   const setViewMode = useVJStore((s) => s.setViewMode);
-  const master = useVJStore((s) => s.master);
+  const master = useVJStore(
+    useShallow((s) => ({
+      qualityPreset: s.master.qualityPreset,
+      outputWindowOpen: s.master.outputWindowOpen,
+      outputSource: s.master.outputSource,
+    }))
+  );
   const setQualityPreset = useVJStore((s) => s.setQualityPreset);
   const setOutputWindowOpen = useVJStore((s) => s.setOutputWindowOpen);
   const setOutputSource = useVJStore((s) => s.setOutputSource);
 
-  const [metrics, setMetrics] = useState<{ cpuPercent: number; memoryMb: number } | null>(
-    null
-  );
   const [showOutputMenu, setShowOutputMenu] = useState(false);
   const [shazamOpen, setShazamOpen] = useState(false);
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
@@ -64,25 +121,6 @@ export const TopToolbar: React.FC = () => {
       unsubShazam?.();
     };
   }, [setOutputWindowOpen]);
-
-  useEffect(() => {
-    if (!window.luminaAPI?.getAppMetrics) return;
-    let active = true;
-    const poll = async () => {
-      try {
-        const m = await window.luminaAPI?.getAppMetrics();
-        if (active && m) setMetrics(m);
-      } catch {
-        // Ignore transient metric read error
-      }
-    };
-    void poll();
-    const timer = setInterval(() => void poll(), 2000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, []);
 
   const handleToggleProjector = async () => {
     if (window.luminaAPI) {
@@ -183,31 +221,8 @@ export const TopToolbar: React.FC = () => {
           </span>
         </button>
 
-        {/* Live Performance Telemetry HUD (FPS / CPU / RAM) - shown on wide monitors so toolbar never wraps */}
-        <div className="hidden 2xl:flex items-center gap-1.5 px-2 py-1 rounded bg-studio-bg border border-studio-border text-[11px] font-mono text-slate-400 whitespace-nowrap shrink-0">
-          <Cpu className="w-3.5 h-3.5 text-neon-cyan shrink-0" />
-          <span className="text-slate-200">{master.fps} FPS</span>
-          {metrics && (
-            <>
-              <span className="text-slate-600">|</span>
-              <span
-                className={
-                  metrics.cpuPercent > 30 ? 'text-neon-amber' : 'text-neon-emerald'
-                }
-              >
-                {metrics.cpuPercent.toFixed(0)}% CPU
-              </span>
-              <span className="text-slate-600">|</span>
-              <span
-                className={
-                  metrics.memoryMb > 750 ? 'text-red-400' : 'text-slate-300'
-                }
-              >
-                {metrics.memoryMb} MB
-              </span>
-            </>
-          )}
-        </div>
+        {/* Live Performance Telemetry HUD (FPS / CPU / RAM) - isolated so TopToolbar never re-renders on FPS ticks */}
+        <TelemetryHud />
 
         {/* Pioneer DJ / AlphaTheta Pro DJ Link Status & Monitor */}
         <ProLinkPopover />

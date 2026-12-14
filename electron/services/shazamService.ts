@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import https from 'node:https';
 import os from 'node:os';
@@ -202,46 +202,44 @@ const OFFICIAL_CHANNEL_REGEX =
 const LIVE_25D_FRANCHISE_REGEX =
   /\b(?:love\s*live|lovelive|μ'?s|printemps|bibi|lily\s*white|aqours|saint\s*snow|cyaron|azalea|guilty\s*kiss|liella|catchu|kaleidoscore|5yncri5e|nijigasaki|qu4rtz|diverdiva|a\.?zu\.?na|r3birth|hasunosora|dollchestra|bang\s*dream|bandori|roselia|mygo|ave\s*mujica|poppin'?party|afterglow|pastel\*?palettes|morfonica|raise\s*a\s*suilen|hello,?\s*happy\s*world|togenashi\s*togeari|girls\s*band\s*cry|kessoku\s*band|bocchi\s*the\s*rock|idolmaster|imas|765pro|sidem|uma\s*musume|umamusume|project\s*sekai|d4dj|happy\s*around|peaky\s*p-?key|photon\s*maiden|merm4id|lyrical\s*lily|revue\s*starlight|franchouchou|walk[uü]re|symphogear|aikatsu|pripara|wake\s*up,?\s*girls|i☆ris|trysail|ensemble\s*stars|idolish7|animelo|anisama|lisani|shuka\s*saito|inori\s*minase|nana\s*mizuki|yui\s*ogura|maaya\s*uchida|kana\s*hanazawa|saori\s*hayami|sora\s*amamiya|nao\s*toyama|akari\s*kito|tomori\s*kusunoki|lisa|eir\s*aoi|fripside)\b|ラブライブ|ミューズ|虹ヶ咲|リエラ|蓮ノ空|スリーズブーケ|みらくらぱーく|バンドリ|ポピパ|ロゼリア|パスパレ|ハロー、?ハッピーワールド|トゲナシトゲアリ|ガールズバンドクライ|ガルクラ|結束バンド|ぼっち・ざ・ろっく|アイマス|アイドルマスター|シンデレラガールズ|デレマス|ミリオンライブ|ミリマス|シャイニーカラーズ|シャニマス|学園アイドルマスター|学マス|ウマ娘|トレセン学園|プロセカ|スタァライト|九九組|燐舞曲|ゾンビランドサガ|フランシュシュ|ワルキューレ|マクロス|シンフォギア|アイカツ|プリパラ|スフィア|ナナブンノニジュウニ|あんスタ|あんさんぶるスターズ|ヒプノシスマイク|ヒプマイ|アイナナ|刀剣乱舞|アニサマ|リスアニ|水瀬いのり|水樹奈々|小倉唯|内田真礼|花澤香菜|早見沙織|雨宮天|東山奈央|斉藤朱夏|鬼頭明里|楠木ともり|藍井エイル/i;
 
+function getBinSearchDirs(): string[] {
+  const dirs = [
+    process.env.GUGUGAGA_RESOURCES_PATH
+      ? path.join(process.env.GUGUGAGA_RESOURCES_PATH, 'bin')
+      : '',
+    process.resourcesPath ? path.join(process.resourcesPath, 'bin') : '',
+    process.env.GUGUGAGA_APP_CWD
+      ? path.join(process.env.GUGUGAGA_APP_CWD, 'bin')
+      : '',
+    path.join(process.cwd(), 'bin'),
+  ];
+  return Array.from(new Set(dirs.filter(Boolean)));
+}
+
 function findShazamExecutable(): string | null {
   if (process.platform !== 'win32') return null;
-  const candidates = [
-    path.join(process.resourcesPath ?? '', 'bin', 'shazam_recognize.exe'),
-    path.join(process.cwd(), 'bin', 'shazam_recognize.exe'),
-  ];
-  for (const c of candidates) {
-    if (c && fs.existsSync(c)) return c;
+  for (const dir of getBinSearchDirs()) {
+    const c = path.join(dir, 'shazam_recognize.exe');
+    if (fs.existsSync(c)) return c;
   }
   return null;
 }
 
 function findScriptPath(): string {
-  const candidates = [
-    path.join(process.resourcesPath ?? '', 'bin', 'shazam_recognize.py'),
-    path.join(process.cwd(), 'bin', 'shazam_recognize.py'),
-  ];
-  for (const c of candidates) {
-    if (c && fs.existsSync(c)) return c;
+  for (const dir of getBinSearchDirs()) {
+    const c = path.join(dir, 'shazam_recognize.py');
+    if (fs.existsSync(c)) return c;
   }
   throw new Error('shazam_recognize.py not found in ./bin/');
 }
 
 function findYtDlpBinary(): string {
-  const candidates = [
-    path.join(
-      process.resourcesPath ?? '',
-      'bin',
-      process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp'
-    ),
-    path.join(
-      process.cwd(),
-      'bin',
-      process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp'
-    ),
-  ];
-  for (const c of candidates) {
-    if (c && fs.existsSync(c)) return c;
+  const name = process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
+  for (const dir of getBinSearchDirs()) {
+    const c = path.join(dir, name);
+    if (fs.existsSync(c)) return c;
   }
-  return process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
+  return name;
 }
 
 function lowerProcessPriority(pid?: number): void {
@@ -253,7 +251,281 @@ function lowerProcessPriority(pid?: number): void {
   }
 }
 
-function runShazamRecognizer(wavPath: string): Promise<ShazamTrackInfo> {
+interface DaemonPending {
+  resolve: (info: ShazamTrackInfo) => void;
+  reject: (err: Error) => void;
+  timer: NodeJS.Timeout;
+}
+
+class ShazamDaemonClient {
+  private proc: ChildProcess | null = null;
+  private startPromise: Promise<boolean> | null = null;
+  private stdoutBuf = '';
+  private nextReqId = 1;
+  private pending = new Map<number, DaemonPending>();
+  private queue: Promise<void> = Promise.resolve();
+  private idleTimer: NodeJS.Timeout | null = null;
+  private daemonSupported = true;
+
+  private static readonly IDLE_SHUTDOWN_MS = 5 * 60 * 1000;
+
+  private resolveLaunchSpecs(): Array<{ cmd: string; args: string[] }> {
+    const specs: Array<{ cmd: string; args: string[] }> = [];
+    const bundledExe = findShazamExecutable();
+    if (bundledExe) {
+      specs.push({ cmd: bundledExe, args: ['--daemon'] });
+    }
+    try {
+      const scriptPath = findScriptPath();
+      if (process.platform === 'win32') {
+        specs.push({ cmd: 'py', args: ['-3', scriptPath, '--daemon'] });
+        specs.push({ cmd: 'python', args: [scriptPath, '--daemon'] });
+      } else {
+        specs.push({ cmd: 'python3', args: [scriptPath, '--daemon'] });
+        specs.push({ cmd: 'python', args: [scriptPath, '--daemon'] });
+      }
+    } catch {
+      // No python script fallback available
+    }
+    return specs;
+  }
+
+  private resetIdleTimer(): void {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+    if (this.proc) {
+      this.idleTimer = setTimeout(() => {
+        this.shutdown();
+      }, ShazamDaemonClient.IDLE_SHUTDOWN_MS);
+    }
+  }
+
+  private rejectAllPending(reason: string): void {
+    for (const [id, entry] of this.pending.entries()) {
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+      this.pending.delete(id);
+    }
+  }
+
+  private handleStdoutLine(rawLine: string): void {
+    const line = rawLine.trim();
+    if (!line) return;
+    let parsed: { id?: number; result?: ShazamTrackInfo; ready?: boolean } | null = null;
+    try {
+      parsed = JSON.parse(line) as { id?: number; result?: ShazamTrackInfo; ready?: boolean };
+    } catch {
+      return;
+    }
+    if (typeof parsed?.id === 'number') {
+      const entry = this.pending.get(parsed.id);
+      if (entry) {
+        clearTimeout(entry.timer);
+        this.pending.delete(parsed.id);
+        entry.resolve(parsed.result ?? { found: false });
+      }
+    }
+  }
+
+  private trySpawnDaemon(cmd: string, args: string[]): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      const proc = spawn(cmd, args, {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+      });
+      lowerProcessPriority(proc.pid);
+
+      const readyTimer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          try {
+            proc.kill('SIGTERM');
+          } catch {
+            // Ignore
+          }
+          resolve(false);
+        }
+      }, 15000);
+
+      let buf = '';
+      const onData = (d: Buffer) => {
+        buf += d.toString('utf8');
+        let idx: number;
+        while ((idx = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (!line) continue;
+          if (!settled) {
+            try {
+              const msg = JSON.parse(line) as { ready?: boolean };
+              if (msg?.ready) {
+                settled = true;
+                clearTimeout(readyTimer);
+                this.proc = proc;
+                this.stdoutBuf = buf;
+                proc.stdout?.off('data', onData);
+                proc.stdout?.on('data', (chunk: Buffer) => {
+                  this.stdoutBuf += chunk.toString('utf8');
+                  let nl: number;
+                  while ((nl = this.stdoutBuf.indexOf('\n')) >= 0) {
+                    const outLine = this.stdoutBuf.slice(0, nl);
+                    this.stdoutBuf = this.stdoutBuf.slice(nl + 1);
+                    this.handleStdoutLine(outLine);
+                  }
+                });
+                this.resetIdleTimer();
+                resolve(true);
+                return;
+              }
+            } catch {
+              // Ignore non-JSON startup line
+            }
+          }
+        }
+      };
+
+      proc.stdout?.on('data', onData);
+      proc.stderr?.on('data', () => {
+        // Drain stderr so the pipe buffer never blocks the child process
+      });
+
+      proc.on('error', () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(readyTimer);
+          resolve(false);
+        }
+      });
+
+      proc.on('close', () => {
+        if (this.proc === proc) {
+          this.proc = null;
+          this.stdoutBuf = '';
+          if (this.idleTimer) {
+            clearTimeout(this.idleTimer);
+            this.idleTimer = null;
+          }
+          this.rejectAllPending('Shazam daemon exited unexpectedly');
+        }
+        if (!settled) {
+          settled = true;
+          clearTimeout(readyTimer);
+          resolve(false);
+        }
+      });
+    });
+  }
+
+  async ensureStarted(): Promise<boolean> {
+    if (!this.daemonSupported) return false;
+    if (this.proc && !this.proc.killed && this.proc.exitCode === null) {
+      this.resetIdleTimer();
+      return true;
+    }
+    if (this.startPromise) return this.startPromise;
+
+    this.startPromise = (async () => {
+      const specs = this.resolveLaunchSpecs();
+      for (const spec of specs) {
+        const ok = await this.trySpawnDaemon(spec.cmd, spec.args);
+        if (ok) return true;
+      }
+      // Binary is likely an older single-shot build without --daemon; fall back permanently
+      this.daemonSupported = false;
+      return false;
+    })();
+
+    try {
+      return await this.startPromise;
+    } finally {
+      this.startPromise = null;
+    }
+  }
+
+  async recognize(wavPath: string): Promise<ShazamTrackInfo | null> {
+    let release!: () => void;
+    const prev = this.queue;
+    this.queue = new Promise<void>((r) => {
+      release = r;
+    });
+    await prev;
+
+    try {
+      const ready = await this.ensureStarted();
+      if (!ready || !this.proc || !this.proc.stdin || this.proc.stdin.destroyed) {
+        return null;
+      }
+
+      const id = this.nextReqId++;
+      this.resetIdleTimer();
+
+      return await new Promise<ShazamTrackInfo>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          this.pending.delete(id);
+          // Restart wedged daemon cleanly on timeout
+          this.shutdown();
+          reject(new Error('Shazam recognition timed out (25s). Please try again.'));
+        }, 25000);
+
+        this.pending.set(id, { resolve, reject, timer });
+        try {
+          this.proc!.stdin!.write(`${JSON.stringify({ id, path: wavPath })}\n`);
+        } catch (err) {
+          clearTimeout(timer);
+          this.pending.delete(id);
+          reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      });
+    } finally {
+      release();
+    }
+  }
+
+  shutdown(): void {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+    const proc = this.proc;
+    this.proc = null;
+    this.stdoutBuf = '';
+    this.rejectAllPending('Shazam daemon stopped');
+    if (proc && !proc.killed) {
+      try {
+        if (proc.stdin && !proc.stdin.destroyed) {
+          proc.stdin.write(`${JSON.stringify({ cmd: 'quit' })}\n`);
+          proc.stdin.end();
+        }
+      } catch {
+        // Ignore write errors
+      }
+      const killTimer = setTimeout(() => {
+        try {
+          if (proc.exitCode === null && !proc.killed) proc.kill('SIGTERM');
+        } catch {
+          // Ignore
+        }
+      }, 600);
+      killTimer.unref?.();
+    }
+  }
+}
+
+const shazamDaemon = new ShazamDaemonClient();
+
+export function warmupShazamDaemon(): void {
+  void shazamDaemon.ensureStarted();
+}
+
+export function shutdownShazamDaemon(): void {
+  shazamDaemon.shutdown();
+}
+
+function runShazamRecognizerSingleShot(wavPath: string): Promise<ShazamTrackInfo> {
   const trySpawn = (cmd: string, args: string[]) =>
     new Promise<ShazamTrackInfo>((resolve, reject) => {
       const proc = spawn(cmd, args, {
@@ -325,10 +597,23 @@ function runShazamRecognizer(wavPath: string): Promise<ShazamTrackInfo> {
   );
 }
 
+let wavSeq = 0;
+
 export async function recognizeAudioWav(wavBytes: Uint8Array): Promise<ShazamTrackInfo> {
-  const tempPath = path.join(os.tmpdir(), 'gugugaga-last-shazam.wav');
+  const tempPath = path.join(
+    os.tmpdir(),
+    `gugugaga-shazam-${process.pid}-${++wavSeq}.wav`
+  );
   await fs.promises.writeFile(tempPath, Buffer.from(wavBytes));
-  return runShazamRecognizer(tempPath);
+  try {
+    const daemonRes = await shazamDaemon.recognize(tempPath);
+    if (daemonRes !== null) {
+      return daemonRes;
+    }
+    return await runShazamRecognizerSingleShot(tempPath);
+  } finally {
+    void fs.promises.unlink(tempPath).catch(() => {});
+  }
 }
 
 function isExcludedVideo(title: string, channel: string, tags = '', artist = ''): boolean {
@@ -437,37 +722,199 @@ function computeTitleRelevance(
  * 4. Official MV / Anime PV (especially for insert songs & character songs)
  * 5. MAD / AMV — lowest priority (pure AMV demoted below official/PV/Live)
  */
-function httpsGetJson<T>(url: string, timeoutMs = 2800): Promise<T | null> {
-  return new Promise<T | null>((resolve) => {
-    const req = https.get(
-      url,
-      {
-        headers: {
-          'User-Agent': 'GUGUGAGAVJDesktop/1.0 (https://github.com/gugugagavj)',
-          Accept: 'application/json',
-        },
-        timeout: timeoutMs,
-      },
-      (res) => {
-        let body = '';
-        res.on('data', (chunk: Buffer) => {
-          body += chunk.toString('utf8');
+interface ElectronNetLike {
+  request: (options: {
+    method?: string;
+    url: string;
+    useSessionCookies?: boolean;
+  }) => {
+    setHeader: (name: string, value: string) => void;
+    on: (event: string, listener: (...args: unknown[]) => void) => void;
+    write: (chunk: string | Buffer) => void;
+    end: () => void;
+    abort: () => void;
+  };
+}
+
+let cachedElectronNet: ElectronNetLike | null | undefined;
+
+function getElectronNet(): ElectronNetLike | null {
+  if (cachedElectronNet !== undefined) return cachedElectronNet;
+  try {
+    // Works in both Electron Main Process and Electron 33 UtilityProcess,
+    // automatically inheriting Windows System Proxy / PAC / VPN rules!
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const electronMod = require('electron') as { net?: ElectronNetLike };
+    if (electronMod?.net && typeof electronMod.net.request === 'function') {
+      cachedElectronNet = electronMod.net;
+      return cachedElectronNet;
+    }
+  } catch {
+    // Running outside Electron (e.g. standalone Node test)
+  }
+  cachedElectronNet = null;
+  return null;
+}
+
+async function httpRequestText(
+  url: string,
+  options: {
+    method?: 'GET' | 'POST';
+    headers?: Record<string, string>;
+    body?: string;
+    timeoutMs?: number;
+    maxBytes?: number;
+  } = {}
+): Promise<{ status: number; text: string }> {
+  const method = options.method ?? 'GET';
+  const headers = options.headers ?? {};
+  const body = options.body;
+  const timeoutMs = options.timeoutMs ?? 5500;
+  const maxBytes = options.maxBytes ?? 3_500_000;
+
+  const electronNet = getElectronNet();
+  if (electronNet) {
+    const netResult = await new Promise<{ status: number; text: string }>((resolve) => {
+      let settled = false;
+      const done = (status: number, text: string) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ status, text });
+      };
+
+      let req: ReturnType<ElectronNetLike['request']>;
+      try {
+        req = electronNet.request({ method, url, useSessionCookies: false });
+      } catch {
+        resolve({ status: 0, text: '' });
+        return;
+      }
+
+      for (const [k, v] of Object.entries(headers)) {
+        if (k.toLowerCase() === 'accept-encoding' || k.toLowerCase() === 'content-length') {
+          continue; // Chromium handles compression & length automatically
+        }
+        try {
+          req.setHeader(k, v);
+        } catch {
+          // Ignore disallowed header
+        }
+      }
+
+      const timer = setTimeout(() => {
+        try {
+          req.abort();
+        } catch {
+          // Ignore
+        }
+        done(0, '');
+      }, timeoutMs);
+
+      req.on('response', (resObj: unknown) => {
+        const res = resObj as {
+          statusCode?: number;
+          on: (event: string, listener: (...args: unknown[]) => void) => void;
+        };
+        const status = res.statusCode ?? 0;
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on('data', (chunk: unknown) => {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+          total += buf.length;
+          if (total <= maxBytes) chunks.push(buf);
         });
         res.on('end', () => {
-          try {
-            resolve(JSON.parse(body) as T);
-          } catch {
-            resolve(null);
-          }
+          done(status, Buffer.concat(chunks).toString('utf8'));
         });
+        res.on('error', () => done(status, ''));
+      });
+
+      req.on('error', () => done(0, ''));
+      if (body !== undefined) {
+        req.write(body);
+      }
+      req.end();
+    });
+
+    if (netResult.status > 0 || netResult.text) {
+      return netResult;
+    }
+  }
+
+  return new Promise<{ status: number; text: string }>((resolve) => {
+    const outHeaders: Record<string, string | number> = {
+      'Accept-Encoding': 'gzip, deflate, br',
+      ...headers,
+    };
+    if (body !== undefined) {
+      outHeaders['Content-Length'] = Buffer.byteLength(body, 'utf8');
+    }
+
+    const req = https.request(
+      url,
+      { method, headers: outHeaders, timeout: timeoutMs },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 400) {
+          res.resume();
+          resolve({ status, text: '' });
+          return;
+        }
+        const encoding = String(res.headers['content-encoding'] ?? '').toLowerCase();
+        const stream =
+          encoding === 'gzip'
+            ? res.pipe(zlib.createGunzip())
+            : encoding === 'br'
+            ? res.pipe(zlib.createBrotliDecompress())
+            : encoding === 'deflate'
+            ? res.pipe(zlib.createInflate())
+            : res;
+
+        const chunks: Buffer[] = [];
+        let total = 0;
+        stream.on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total <= maxBytes) chunks.push(chunk);
+        });
+        stream.on('end', () => {
+          resolve({ status, text: Buffer.concat(chunks).toString('utf8') });
+        });
+        stream.on('error', () => resolve({ status, text: '' }));
       }
     );
-    req.on('error', () => resolve(null));
+    req.on('error', () => resolve({ status: 0, text: '' }));
     req.on('timeout', () => {
       req.destroy();
-      resolve(null);
+      resolve({ status: 0, text: '' });
     });
+    if (body !== undefined) {
+      req.write(body);
+    }
+    req.end();
   });
+}
+
+async function httpsGetJson<T>(
+  url: string,
+  timeoutMs = 2800,
+  extraHeaders?: Record<string, string>
+): Promise<T | null> {
+  const { status, text } = await httpRequestText(url, {
+    method: 'GET',
+    headers: {
+      'User-Agent': 'GUGUGAGAVJDesktop/1.0 (https://github.com/gugugagavj)',
+      Accept: 'application/json',
+      ...extraHeaders,
+    },
+    timeoutMs,
+  });
+  if ((status && status >= 400) || !text) return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
 }
 
 interface AnimeTieUpInfo {
@@ -1223,9 +1670,9 @@ function collectYtVideoRenderers(
         '';
       const durationSec = parseBiliDuration(vr.lengthText?.simpleText);
       const thumbs = vr.thumbnail?.thumbnails ?? [];
-      const bestThumb =
-        thumbs[thumbs.length - 1]?.url ||
-        `https://i.ytimg.com/vi/${vr.videoId}/hqdefault.jpg`;
+      // Prefer compact 320x180 mqdefault thumbnail (~12 KB) for w-28 preview cards
+      // so 10 simultaneous image decodes never hitch live GPU video playback
+      const compactThumb = `https://i.ytimg.com/vi/${vr.videoId}/mqdefault.jpg`;
       out.push({
         id: vr.videoId,
         title: titleText,
@@ -1233,7 +1680,7 @@ function collectYtVideoRenderers(
         duration: durationSec,
         channel: channelText,
         uploader: channelText,
-        thumbnail: bestThumb,
+        thumbnail: compactThumb,
         thumbnails: thumbs,
       });
     }
@@ -1249,8 +1696,54 @@ function collectYtVideoRenderers(
 }
 
 /**
- * Zero-process native HTTPS YouTube search (~200ms, <1% CPU, zero PyInstaller disk unpacking).
- * Prevents laptop CPU spikes & live video playback stutters during Shazam/Anisong lookup.
+ * Primary ultra-lightweight YouTube Innertube JSON search (~450KB pure JSON vs 1.5MB HTML,
+ * zero HTML scanning, ~2ms parse, automatically inherits Windows System Proxy via Electron net).
+ */
+async function runYtSearchInnertube(
+  query: string,
+  limit: number
+): Promise<YtSearchEntry[]> {
+  const payload = JSON.stringify({
+    context: {
+      client: {
+        clientName: 'WEB',
+        clientVersion: '2.20241201.00.00',
+        hl: 'ja',
+        gl: 'JP',
+      },
+    },
+    query,
+  });
+
+  const { status, text } = await httpRequestText(
+    'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': DEFAULT_UA,
+        'Accept-Language': 'ja,zh-CN;q=0.9,en;q=0.8',
+      },
+      body: payload,
+      timeoutMs: 5500,
+      maxBytes: 2_500_000,
+    }
+  );
+
+  if ((status && status >= 400) || !text) return [];
+
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    const entries: YtSearchEntry[] = [];
+    collectYtVideoRenderers(parsed, entries, limit);
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Secondary zero-process HTTPS YouTube HTML search fallback (respects Windows System Proxy).
  */
 async function runYtSearchNative(
   query: string,
@@ -1260,52 +1753,18 @@ async function runYtSearchNative(
     query
   )}&hl=ja&gl=JP`;
 
-  const html = await new Promise<string>((resolve) => {
-    const req = https.get(
-      url,
-      {
-        headers: {
-          'User-Agent': DEFAULT_UA,
-          'Accept-Language': 'ja,zh-CN;q=0.9,en;q=0.8',
-          'Accept-Encoding': 'gzip, deflate, br',
-          Cookie: 'CONSENT=YES+cb; SOCS=CAI',
-        },
-        timeout: 6000,
-      },
-      (res) => {
-        if (res.statusCode && res.statusCode >= 400) {
-          res.resume();
-          resolve('');
-          return;
-        }
-        const encoding = String(res.headers['content-encoding'] ?? '').toLowerCase();
-        const stream =
-          encoding === 'gzip'
-            ? res.pipe(zlib.createGunzip())
-            : encoding === 'br'
-            ? res.pipe(zlib.createBrotliDecompress())
-            : encoding === 'deflate'
-            ? res.pipe(zlib.createInflate())
-            : res;
-
-        const chunks: Buffer[] = [];
-        let total = 0;
-        stream.on('data', (chunk: Buffer) => {
-          total += chunk.length;
-          if (total <= 3_500_000) chunks.push(chunk);
-        });
-        stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-        stream.on('error', () => resolve(''));
-      }
-    );
-    req.on('error', () => resolve(''));
-    req.on('timeout', () => {
-      req.destroy();
-      resolve('');
-    });
+  const { status, text: html } = await httpRequestText(url, {
+    method: 'GET',
+    headers: {
+      'User-Agent': DEFAULT_UA,
+      'Accept-Language': 'ja,zh-CN;q=0.9,en;q=0.8',
+      Cookie: 'CONSENT=YES+cb; SOCS=CAI',
+    },
+    timeoutMs: 6000,
+    maxBytes: 3_500_000,
   });
 
-  if (!html) return [];
+  if ((status && status >= 400) || !html) return [];
   const rawJson = extractJsonObjectAfterMarker(html, [
     'var ytInitialData = ',
     'window["ytInitialData"] = ',
@@ -1398,7 +1857,12 @@ async function runYtSearch(
   limit: number,
   cookieAuth?: CookieAuthConfig
 ): Promise<YtSearchEntry[]> {
-  // Primary path: zero-CPU native HTTPS JSON search (prevents laptop video stutter)
+  // Primary path: compact Innertube JSON API (~3x smaller than HTML, zero HTML scan, proxy-aware)
+  const innertubeEntries = await runYtSearchInnertube(query, limit);
+  if (innertubeEntries.length > 0) {
+    return innertubeEntries;
+  }
+  // Secondary path: zero-process HTTPS HTML scrape
   const nativeEntries = await runYtSearchNative(query, limit);
   if (nativeEntries.length > 0) {
     return nativeEntries;
@@ -1475,6 +1939,19 @@ async function getBilibiliCookieHeader(cookieAuth?: CookieAuthConfig): Promise<s
   return `buvid3=${crypto.randomUUID().toUpperCase()}infoc`;
 }
 
+function toCompactBiliThumb(rawPic: string): string {
+  const full = rawPic.startsWith('//')
+    ? `https:${rawPic}`
+    : rawPic.startsWith('http')
+    ? rawPic
+    : '';
+  if (!full) return '';
+  if (full.includes('hdslb.com') && !full.includes('@')) {
+    return `${full}@320w_180h_1c.webp`;
+  }
+  return full;
+}
+
 async function runBilibiliSearch(
   query: string,
   cookieAuth?: CookieAuthConfig,
@@ -1485,51 +1962,24 @@ async function runBilibiliSearch(
     query
   )}&page_size=20`;
 
-  const result = await new Promise<{ code: number; items: BiliSearchItem[] }>((resolve) => {
-    const req = https.get(
-      url,
-      {
-        headers: {
-          'User-Agent': DEFAULT_UA,
-          Referer: 'https://www.bilibili.com/',
-          Origin: 'https://www.bilibili.com',
-          Cookie: cookieHeader,
-        },
-        timeout: 6000,
-      },
-      (res) => {
-        let body = '';
-        res.on('data', (chunk: Buffer) => {
-          body += chunk.toString('utf8');
-        });
-        res.on('end', () => {
-          try {
-            const parsed = JSON.parse(body) as {
-              code?: number;
-              data?: { result?: BiliSearchItem[] };
-            };
-            resolve({
-              code: parsed.code ?? -1,
-              items: parsed.code === 0 ? parsed.data?.result ?? [] : [],
-            });
-          } catch {
-            resolve({ code: -1, items: [] });
-          }
-        });
-      }
-    );
-    req.on('error', () => resolve({ code: -1, items: [] }));
-    req.on('timeout', () => {
-      req.destroy();
-      resolve({ code: -1, items: [] });
-    });
+  const parsed = await httpsGetJson<{
+    code?: number;
+    data?: { result?: BiliSearchItem[] };
+  }>(url, 6000, {
+    'User-Agent': DEFAULT_UA,
+    Referer: 'https://www.bilibili.com/',
+    Origin: 'https://www.bilibili.com',
+    Cookie: cookieHeader,
   });
 
-  if (result.code !== 0 && attempt === 0) {
+  const code = parsed?.code ?? -1;
+  const items = code === 0 ? parsed?.data?.result ?? [] : [];
+
+  if (code !== 0 && attempt === 0) {
     await new Promise((r) => setTimeout(r, 350));
     return runBilibiliSearch(query, cookieAuth, 1);
   }
-  return result.items;
+  return items;
 }
 
 export async function searchAnisongVideos(
@@ -1685,10 +2135,7 @@ export async function searchAnisongVideos(
 
     const duration = Number(entry.duration ?? 0);
     const url = entry.webpage_url ?? `https://www.youtube.com/watch?v=${id}`;
-    const thumbnail =
-      entry.thumbnail ??
-      entry.thumbnails?.[entry.thumbnails.length - 1]?.url ??
-      `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    const thumbnail = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 
     const { tier, isOfficial, score, isRelated } = scoreAnisongCandidate(
       relevanceTarget,
@@ -1729,12 +2176,7 @@ export async function searchAnisongVideos(
 
     const duration = parseBiliDuration(item.duration);
     const url = `https://www.bilibili.com/video/${bvid}`;
-    const rawPic = item.pic ?? '';
-    const thumbnail = rawPic.startsWith('//')
-      ? `https:${rawPic}`
-      : rawPic.startsWith('http')
-      ? rawPic
-      : '';
+    const thumbnail = toCompactBiliThumb(item.pic ?? '');
 
     const { tier, isOfficial, score, isRelated } = scoreAnisongCandidate(
       relevanceTarget,
@@ -1824,10 +2266,7 @@ export async function searchAnisongVideos(
         }
 
         const url = entry.webpage_url ?? `https://www.youtube.com/watch?v=${id}`;
-        const thumbnail =
-          entry.thumbnail ??
-          entry.thumbnails?.[entry.thumbnails.length - 1]?.url ??
-          `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+        const thumbnail = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 
         const { tier, isOfficial, score, isRelated } = scoreAnisongCandidate(
           mentionsSong ? relevanceTarget : stage2Anime,
@@ -1881,12 +2320,7 @@ export async function searchAnisongVideos(
         }
 
         const url = `https://www.bilibili.com/video/${bvid}`;
-        const rawPic = item.pic ?? '';
-        const thumbnail = rawPic.startsWith('//')
-          ? `https:${rawPic}`
-          : rawPic.startsWith('http')
-          ? rawPic
-          : '';
+        const thumbnail = toCompactBiliThumb(item.pic ?? '');
         const { tier, isOfficial, score, isRelated } = scoreAnisongCandidate(
           mentionsSong ? relevanceTarget : stage2Anime,
           primaryArtist,

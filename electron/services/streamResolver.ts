@@ -140,6 +140,14 @@ export async function resolveOnlineStream(
       }
       let stdout = '';
       let stderr = '';
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          if (!proc.killed) proc.kill('SIGTERM');
+          reject(new Error('yt-dlp timed out while resolving stream URL (25s).'));
+        }
+      }, 25000);
 
       proc.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8');
@@ -149,6 +157,9 @@ export async function resolveOnlineStream(
       });
 
       proc.on('error', (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         reject(
           new Error(
             `yt-dlp not found (${err.message}). Install yt-dlp in PATH or place it in ./bin/.`
@@ -157,6 +168,9 @@ export async function resolveOnlineStream(
       });
 
       proc.on('close', (code) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         if (code !== 0) {
           reject(new Error(stderr.trim() || `yt-dlp exited with code ${code}`));
           return;

@@ -185,7 +185,7 @@ const DraggableImageLayer: React.FC<DraggableImageLayerProps> = ({
  * elements (`NowPlayingOverlay`) preserve real GPU `backdrop-filter` blur over the video underneath,
  * while computing exact `stageScale = containerWidth / 1920` so Preview & External Output match 1:1.
  */
-export const StageOverlayLayer: React.FC<StageOverlayLayerProps> = ({ variant }) => {
+export const StageOverlayLayer: React.FC<StageOverlayLayerProps> = React.memo(({ variant }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [stageScale, setStageScale] = useState(0.25);
   const { layers, selectedId } = useImageLayers();
@@ -255,4 +255,4 @@ export const StageOverlayLayer: React.FC<StageOverlayLayerProps> = ({ variant })
       )}
     </div>
   );
-};
+});

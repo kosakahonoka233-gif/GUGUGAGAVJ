@@ -42,6 +42,17 @@ export default defineConfig({
           },
         },
       },
+      {
+        entry: 'electron/services/shazamWorker.ts',
+        vite: {
+          build: {
+            outDir: 'dist-electron',
+            rollupOptions: {
+              external: ['electron'],
+            },
+          },
+        },
+      },
     ]),
     renderer(),
   ],

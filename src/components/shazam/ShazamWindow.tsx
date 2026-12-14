@@ -113,6 +113,145 @@ function encodeMonoWav(
   return new Uint8Array(buffer);
 }
 
+const WAV_WORKER_CODE = `
+self.onmessage = function (ev) {
+  const { chunks, sampleRate, autoGain, manualGain } = ev.data;
+  let totalLen = 0;
+  for (let i = 0; i < chunks.length; i++) totalLen += chunks[i].length;
+  const rc = 1 / (2 * Math.PI * 70);
+  const dt = 1 / sampleRate;
+  const alpha = rc / (rc + dt);
+  const samples = new Float32Array(totalLen);
+  let prevIn = 0;
+  let prevOut = 0;
+  let peak = 0;
+  let idx = 0;
+  for (let c = 0; c < chunks.length; c++) {
+    const chunk = chunks[c];
+    for (let i = 0; i < chunk.length; i++) {
+      const x = chunk[i];
+      const y = alpha * (prevOut + x - prevIn);
+      samples[idx++] = y;
+      const abs = Math.abs(y);
+      if (abs > peak) peak = abs;
+      prevIn = x;
+      prevOut = y;
+    }
+  }
+  const numBytes = samples.length * 2;
+  const buffer = new ArrayBuffer(44 + numBytes);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + numBytes, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, numBytes, true);
+  const maxSafeGain = peak > 0.0002 ? Math.min(120, 0.92 / peak) : 1;
+  const effectiveGain = autoGain
+    ? maxSafeGain
+    : Math.min(manualGain, peak > 0.0002 ? 0.95 / peak : manualGain);
+  let offset = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const clamped = Math.max(-1, Math.min(1, samples[i] * effectiveGain));
+    view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+    offset += 2;
+  }
+  self.postMessage(buffer, [buffer]);
+};
+`;
+
+const AUDIO_WORKLET_CODE = `
+class ShazamCaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this._buf = new Float32Array(4096);
+    this._pos = 0;
+  }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0];
+    if (!input) return true;
+    let offset = 0;
+    while (offset < input.length) {
+      const take = Math.min(input.length - offset, this._buf.length - this._pos);
+      this._buf.set(input.subarray(offset, offset + take), this._pos);
+      this._pos += take;
+      offset += take;
+      if (this._pos >= this._buf.length) {
+        const out = this._buf;
+        let sumSq = 0;
+        for (let i = 0; i < out.length; i += 8) {
+          const s = out[i];
+          sumSq += s * s;
+        }
+        const rms = Math.sqrt(sumSq / (out.length / 8));
+        this._buf = new Float32Array(4096);
+        this._pos = 0;
+        this.port.postMessage({ samples: out, rms }, [out.buffer]);
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('shazam-capture-processor', ShazamCaptureProcessor);
+`;
+
+function encodeMonoWavAsync(
+  chunks: Float32Array[],
+  sampleRate: number,
+  autoGain: boolean,
+  manualGain: number
+): Promise<Uint8Array> {
+  // Clone lightweight slice array so recording can continue without mutating worker inputs
+  const snapChunks = chunks.slice();
+  if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined') {
+    return new Promise<Uint8Array>((resolve) => {
+      const blob = new Blob([WAV_WORKER_CODE], { type: 'application/javascript' });
+      const url = URL.createObjectURL(blob);
+      const worker = new Worker(url);
+      const cleanup = () => {
+        worker.terminate();
+        URL.revokeObjectURL(url);
+      };
+      worker.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
+        cleanup();
+        resolve(new Uint8Array(ev.data));
+      };
+      worker.onerror = () => {
+        cleanup();
+        const totalLen = snapChunks.reduce((acc, c) => acc + c.length, 0);
+        const merged = new Float32Array(totalLen);
+        let off = 0;
+        for (const c of snapChunks) {
+          merged.set(c, off);
+          off += c.length;
+        }
+        resolve(encodeMonoWav(merged, sampleRate, autoGain, manualGain));
+      };
+      worker.postMessage({ chunks: snapChunks, sampleRate, autoGain, manualGain });
+    });
+  }
+
+  const totalLen = snapChunks.reduce((acc, c) => acc + c.length, 0);
+  const merged = new Float32Array(totalLen);
+  let off = 0;
+  for (const c of snapChunks) {
+    merged.set(c, off);
+    off += c.length;
+  }
+  return Promise.resolve(encodeMonoWav(merged, sampleRate, autoGain, manualGain));
+}
+
 function formatDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '--:--';
   const m = Math.floor(sec / 60);
@@ -270,61 +409,90 @@ export const ShazamWindow: React.FC = () => {
         video: false,
       });
 
-      // Refresh labeled device list after mic permission granted
-      const all = await navigator.mediaDevices.enumerateDevices();
-      setDevices(all.filter((d) => d.kind === 'audioinput'));
+      // Refresh labeled device list only if labels were missing before mic permission was granted
+      if (devices.length === 0 || devices.some((d) => !d.label)) {
+        const all = await navigator.mediaDevices.enumerateDevices();
+        setDevices(all.filter((d) => d.kind === 'audioinput'));
+      }
 
-      ctx = new AudioContext();
+      // Use 'playback' latencyHint so mic capture never contends with mainWindow's
+      // 'interactive' DJ audio mixer clock on Windows WASAPI.
+      ctx = new AudioContext({ latencyHint: 'playback' });
       const source = ctx.createMediaStreamSource(stream);
-      const processor = ctx.createScriptProcessor(4096, 1, 1);
       const chunks: Float32Array[] = [];
-      let lastMeterEmitMs = 0;
+      let latestRms = 0;
+      let captureNode: AudioNode | null = null;
+      let silentSink: GainNode | null = null;
+      let workletUrl: string | null = null;
 
-      processor.onaudioprocess = (e) => {
-        const input = e.inputBuffer.getChannelData(0);
-        chunks.push(new Float32Array(input));
-        const now = performance.now();
-        if (now - lastMeterEmitMs < 100) return;
-        lastMeterEmitMs = now;
-        let sumSq = 0;
-        for (let i = 0; i < input.length; i += 8) {
-          const s = input[i] * (autoGainRef.current ? 1 : manualGainRef.current);
-          sumSq += s * s;
+      // Prefer off-main-thread AudioWorkletNode; gracefully fall back to ScriptProcessorNode
+      if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+        try {
+          const blob = new Blob([AUDIO_WORKLET_CODE], { type: 'application/javascript' });
+          workletUrl = URL.createObjectURL(blob);
+          await ctx.audioWorklet.addModule(workletUrl);
+          const worklet = new AudioWorkletNode(ctx, 'shazam-capture-processor', {
+            numberOfInputs: 1,
+            numberOfOutputs: 0,
+            channelCount: 1,
+          });
+          worklet.port.onmessage = (ev: MessageEvent<{ samples: Float32Array; rms: number }>) => {
+            chunks.push(ev.data.samples);
+            latestRms = ev.data.rms;
+          };
+          source.connect(worklet);
+          captureNode = worklet;
+        } catch {
+          if (workletUrl) {
+            URL.revokeObjectURL(workletUrl);
+            workletUrl = null;
+          }
+          captureNode = null;
         }
-        const rms = Math.sqrt(sumSq / Math.max(1, input.length / 8));
-        // Logarithmic dB VU meter (-52 dB -> 0%, -2 dB -> 100%) like a real DJ mixer LED bar
-        const db = rms > 1e-5 ? 20 * Math.log10(rms) : -60;
-        const pct = Math.max(0, Math.min(100, Math.round(((db + 52) / 50) * 100)));
-        setInputLevel(pct);
-      };
+      }
 
-      source.connect(processor);
-      processor.connect(ctx.destination);
+      if (!captureNode) {
+        const processor = ctx.createScriptProcessor(4096, 1, 1);
+        processor.onaudioprocess = (e) => {
+          const input = e.inputBuffer.getChannelData(0);
+          chunks.push(new Float32Array(input));
+          let sumSq = 0;
+          for (let i = 0; i < input.length; i += 8) {
+            const s = input[i];
+            sumSq += s * s;
+          }
+          latestRms = Math.sqrt(sumSq / Math.max(1, input.length / 8));
+        };
+        silentSink = ctx.createGain();
+        silentSink.gain.value = 0;
+        source.connect(processor);
+        processor.connect(silentSink);
+        silentSink.connect(ctx.destination);
+        captureNode = processor;
+      }
 
-      const buildWavFromChunks = (sampleRate: number): Uint8Array => {
-        const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
-        const merged = new Float32Array(totalLen);
-        let off = 0;
-        for (const c of chunks) {
-          merged.set(c, off);
-          off += c.length;
-        }
-        return encodeMonoWav(
-          merged,
+      const buildWavFromChunksAsync = (sampleRate: number): Promise<Uint8Array> =>
+        encodeMonoWavAsync(
+          chunks,
           sampleRate,
           autoGainRef.current,
           manualGainRef.current
         );
-      };
 
+      // Single combined ~150ms UI timer (instead of 18+ separate setState calls/sec)
+      // to minimize React & DWM compositing overhead over the playing main WebGL window.
       const startTs = performance.now();
       const progTimer = window.setInterval(() => {
         const pct = Math.min(100, ((performance.now() - startTs) / LISTEN_MS) * 100);
         setProgress(pct);
-      }, 125);
+        const scaledRms = latestRms * (autoGainRef.current ? 1 : manualGainRef.current);
+        const db = scaledRms > 1e-5 ? 20 * Math.log10(scaledRms) : -60;
+        const meterPct = Math.max(0, Math.min(100, Math.round(((db + 52) / 50) * 100)));
+        setInputLevel(meterPct);
+      }, 150);
 
-      // Early-stop at 4.5s: if matched, immediately stop mic & load videos without waiting full 10s.
-      // Only 1 probe + 1 final fallback (5.5s apart) so Shazam API is never rate-limited.
+      // Early-stop at 4.5s: if matched, immediately stop mic & load videos without waiting full 12s.
+      // Only 1 probe + 1 final fallback (7.5s apart) so Shazam API is never rate-limited.
       let earlyResult: ShazamTrackResult | null = null;
       let earlyProbeTimer: number | null = null;
       let resolveCapture: (() => void) | null = null;
@@ -336,7 +504,7 @@ export const ShazamWindow: React.FC = () => {
         earlyProbeTimer = window.setTimeout(async () => {
           if (earlyResult || !ctx) return;
           try {
-            const wavSnap = buildWavFromChunks(ctx.sampleRate);
+            const wavSnap = await buildWavFromChunksAsync(ctx.sampleRate);
             const res = await window.luminaAPI?.recognizeShazamWav(wavSnap);
             if (res?.found && !earlyResult) {
               earlyResult = res;
@@ -344,7 +512,7 @@ export const ShazamWindow: React.FC = () => {
               resolveCapture?.();
             }
           } catch {
-            // Ignore transient early probe error; full 10s clip will retry
+            // Ignore transient early probe error; full 12s clip will retry
           }
         }, 4500);
 
@@ -359,8 +527,10 @@ export const ShazamWindow: React.FC = () => {
       window.clearInterval(progTimer);
       setInputLevel(0);
       stopCaptureRef.current = null;
-      processor.disconnect();
+      captureNode.disconnect();
+      silentSink?.disconnect();
       source.disconnect();
+      if (workletUrl) URL.revokeObjectURL(workletUrl);
       const sampleRate = ctx.sampleRate;
       await ctx.close();
       ctx = null;
@@ -374,8 +544,8 @@ export const ShazamWindow: React.FC = () => {
 
       let result: ShazamTrackResult | undefined = earlyResult ?? undefined;
       if (!result) {
-        const wavBytes = buildWavFromChunks(sampleRate);
         setPhase('matching');
+        const wavBytes = await buildWavFromChunksAsync(sampleRate);
         result = await window.luminaAPI?.recognizeShazamWav(wavBytes);
       }
 
@@ -698,6 +868,7 @@ export const ShazamWindow: React.FC = () => {
             <img
               src={track.coverArt}
               alt={track.title}
+              decoding="async"
               className="w-12 h-12 rounded-lg object-cover shrink-0"
             />
           ) : (
@@ -741,6 +912,8 @@ export const ShazamWindow: React.FC = () => {
                 src={cand.thumbnail}
                 alt={cand.title}
                 referrerPolicy="no-referrer"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
               />
               <span className="absolute top-1 left-1 px-1 py-0.2 rounded bg-black/75 text-[9px] font-mono text-white">

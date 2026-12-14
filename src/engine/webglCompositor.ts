@@ -139,6 +139,9 @@ export class WebGLCompositor {
   private lastUploadedImgUrl = ['', '', '', ''];
   private lastUploadedVideoUrl = ['', '', '', ''];
   private lastOffscreenSeq = new Int32Array([-1, -1, -1, -1]);
+  private lastVideoFrameSeq = new Int32Array([-1, -1, -1, -1]);
+  private texWidths = new Int32Array([0, 0, 0, 0]);
+  private texHeights = new Int32Array([0, 0, 0, 0]);
   private hasInitializedTex = [false, false, false, false];
   private wasVisible = [false, false, false, false];
   private lastWakePlayMs = [0, 0, 0, 0];
@@ -148,6 +151,7 @@ export class WebGLCompositor {
   private startTs = performance.now();
   private fpsFrames = 0;
   private fpsLastSampleTs = performance.now();
+  private lastReportedFps = -1;
   private onFpsUpdate?: (fps: number) => void;
   private destroyed = false;
 
@@ -155,6 +159,8 @@ export class WebGLCompositor {
     this.canvas = canvas;
     this.onFpsUpdate = onFpsUpdate;
 
+    // Omit `desynchronized: true` so Windows DWM + ANGLE D3D11 DirectComposition maintains
+    // steady triple-buffered VSync pacing without micro-judder under frosted-glass overlays.
     const gl = canvas.getContext('webgl2', {
       alpha: false,
       antialias: false,
@@ -162,15 +168,16 @@ export class WebGLCompositor {
       stencil: false,
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
-      desynchronized: true,
     });
 
     if (!gl) {
       throw new Error('WebGL 2.0 context is not available on this device.');
     }
     this.gl = gl;
-    // Premultiply alpha on upload so linear texture filtering never produces dark halos around transparent PNG edges
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    // Keep UNPACK_PREMULTIPLY_ALPHA_WEBGL=false by default so Chromium/ANGLE D3D11 takes
+    // the zero-copy GPU-to-GPU hardware video texture fast path (NVDEC/QuickSync/VCN -> WebGL).
+    // Transparent PNG uploads temporarily toggle it true only around `img` texImage2D calls.
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
 
     this.program = this.createProgram(
       COMPOSITOR_VERTEX_SHADER,
@@ -403,9 +410,15 @@ export class WebGLCompositor {
 
     const state = useVJStore.getState();
     const isEco = state.master.qualityPreset === 'eco';
-    const targetInterval = isEco ? 1000 / 30 : 1000 / 60;
+    const elapsed = now - this.lastFrameTs;
 
-    if (now - this.lastFrameTs < targetInterval - 1.5) {
+    // Smooth VSync-aligned frame pacing:
+    // - Performance mode: NEVER drop 60Hz VSync frames due to 1-2ms OS jitter (~14-18ms);
+    //   on high-refresh monitors (120/144/165/240Hz), cap cleanly without 3-2-3-2 cadence judder.
+    // - Eco mode: steady 30fps cap.
+    if (isEco) {
+      if (elapsed < 31) return;
+    } else if (elapsed < 11.5) {
       return;
     }
     this.lastFrameTs = now;
@@ -426,7 +439,10 @@ export class WebGLCompositor {
       );
       this.fpsFrames = 0;
       this.fpsLastSampleTs = now;
-      this.onFpsUpdate?.(measuredFps);
+      if (measuredFps !== this.lastReportedFps) {
+        this.lastReportedFps = measuredFps;
+        this.onFpsUpdate?.(measuredFps);
+      }
     }
   };
 
@@ -555,6 +571,9 @@ export class WebGLCompositor {
         this.lastUploadedImgUrl[i] = '';
         this.lastUploadedVideoUrl[i] = '';
         this.lastOffscreenSeq[i] = -1;
+        this.lastVideoFrameSeq[i] = -1;
+        this.texWidths[i] = 0;
+        this.texHeights[i] = 0;
         this.wasVisible[i] = false;
         continue;
       }
@@ -565,18 +584,39 @@ export class WebGLCompositor {
       if (ready && visibleInProgram) {
         if (isOffscreen && offscreenFrame) {
           if (justBecameVisible || offscreenFrame.seq !== this.lastOffscreenSeq[i]) {
-            gl.texImage2D(
-              gl.TEXTURE_2D,
-              0,
-              gl.RGBA,
-              offscreenFrame.width,
-              offscreenFrame.height,
-              0,
-              gl.RGBA,
-              gl.UNSIGNED_BYTE,
-              offscreenFrame.data
-            );
+            if (
+              this.hasInitializedTex[i] &&
+              this.texWidths[i] === offscreenFrame.width &&
+              this.texHeights[i] === offscreenFrame.height
+            ) {
+              gl.texSubImage2D(
+                gl.TEXTURE_2D,
+                0,
+                0,
+                0,
+                offscreenFrame.width,
+                offscreenFrame.height,
+                gl.RGBA,
+                gl.UNSIGNED_BYTE,
+                offscreenFrame.data
+              );
+            } else {
+              gl.texImage2D(
+                gl.TEXTURE_2D,
+                0,
+                gl.RGBA,
+                offscreenFrame.width,
+                offscreenFrame.height,
+                0,
+                gl.RGBA,
+                gl.UNSIGNED_BYTE,
+                offscreenFrame.data
+              );
+              this.texWidths[i] = offscreenFrame.width;
+              this.texHeights[i] = offscreenFrame.height;
+            }
             this.lastOffscreenSeq[i] = offscreenFrame.seq;
+            this.lastUploadedVideoUrl[i] = '';
             this.hasInitializedTex[i] = true;
           }
         } else if (isImage && img) {
@@ -587,8 +627,14 @@ export class WebGLCompositor {
             isAnimated ||
             this.lastUploadedImgUrl[i] !== deck.sourceUrl
           ) {
+            // Enable premultiplied alpha ONLY for transparent PNG/image uploads so edges stay halo-free
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            this.texWidths[i] = img.naturalWidth;
+            this.texHeights[i] = img.naturalHeight;
             this.lastUploadedImgUrl[i] = deck.sourceUrl;
+            this.lastUploadedVideoUrl[i] = '';
             this.hasInitializedTex[i] = true;
           }
         } else if (video) {
@@ -598,17 +644,38 @@ export class WebGLCompositor {
             video.play().catch(() => {});
           }
           const sourceChanged = this.lastUploadedVideoUrl[i] !== deck.sourceUrl;
+          const rvfcSeq = videoRegistry.getVideoFrameSeq(deckId);
+          // Sync strictly to hardware-decoded frames via requestVideoFrameCallback while playing
+          // (avoids 2x-2.5x redundant 1080p GPU texture copies on 24/30fps anime MVs).
+          const hasNewDecodedFrame =
+            rvfcSeq > 0 && !video.paused
+              ? rvfcSeq !== this.lastVideoFrameSeq[i]
+              : video.currentTime !== this.lastUploadedTime[i] || !video.paused;
           const frameChanged =
             justBecameVisible ||
             sourceChanged ||
-            !video.paused ||
-            video.currentTime !== this.lastUploadedTime[i] ||
-            !this.hasInitializedTex[i];
+            !this.hasInitializedTex[i] ||
+            hasNewDecodedFrame;
 
           if (frameChanged) {
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            if (
+              this.hasInitializedTex[i] &&
+              !sourceChanged &&
+              this.texWidths[i] === vw &&
+              this.texHeights[i] === vh
+            ) {
+              // In-place GPU texture update avoids reallocating VRAM storage every frame
+              gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, video);
+            } else {
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+              this.texWidths[i] = vw;
+              this.texHeights[i] = vh;
+            }
             this.lastUploadedTime[i] = video.currentTime;
             this.lastUploadedVideoUrl[i] = deck.sourceUrl;
+            if (rvfcSeq >= 0) this.lastVideoFrameSeq[i] = rvfcSeq;
             this.hasInitializedTex[i] = true;
           }
         }
