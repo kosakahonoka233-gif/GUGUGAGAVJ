@@ -68,7 +68,7 @@
 #### 7. マルチオーディオ CUE 試聴・テーマ切替・省負荷設計
 - **ヘッドホン CUE 出力**：Web Audio API の `setSinkId()` により、メイン出力（PA）とモニター出力（CUE）を別々のオーディオ機器へ分離できます。
 - **ニューモーフィズム UI（ライト／ダーク自動切替）**：OS テーマに自動追従し、日本語・簡体字中国語・英語をいつでも切替可能。日本語／中国語の PDF 説明書も同梱しています。
-- **ノートPC向けの軽量＆GPU ハードウェアデコード設計**：Windows の `ANGLE D3D11` / `D3D11VideoDecoder` による GPU ハードウェアデコードとゼロコピー WebGL2 テクスチャ転送、`requestVideoFrameCallback` 同期更新、`1080p60` / `720p30` 画質切替、裏処理の別プロセス分離により、16GB メモリのノートPCでも安定・滑らかに動作します。
+- **ノートPC向けの軽量＆GPU ハードウェアデコード設計**：Windows の `ANGLE D3D11` / `D3D11VideoDecoder` による GPU ハードウェアデコードとゼロコピー WebGL2 テクスチャ転送、高リフレッシュレート画面でも無駄な描画を行わない **30fps 固定ペーシング**（`1080p30` / `720p30`）、外部出力への GPU H.264 ハードウェアエンコード優先送信、裏処理の別プロセス分離により、16GB メモリのノートPCでも安定・滑らかに動作します。
 
 ### ダウンロード（Windows 64-bit インストール不要版）
 Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から最新の Win64 ZIP（`GUGUGAGAVJ_v1.1.1_Win64.zip`）をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
@@ -97,7 +97,7 @@ Python や FFmpeg の別途インストールは不要です。[Releases ペー�
 #### 日本語
 - **GPU ハードウェアデコード＆通常再生時のコマ落ち・微カクつきを根本解消**
   - **Windows GPU デコードの完全有効化**：従来の Linux 向けフラグを改め、`ANGLE Direct3D11`・`D3D11VideoDecoder`・`DirectCompositionVideoOverlays`・`GpuMemoryBuffer` を明示有効化。Electron 実機検証にてハードウェア映像デコード（`video_decode: enabled`）と `WebGL2 Direct3D11` の稼働を確認済み。
-  - **WebGL2 ゼロコピー映像転送＆フレーム同期**：`<video>` 転送時の `UNPACK_PREMULTIPLY_ALPHA_WEBGL` を `false` に保ち（透過 PNG 画像レイヤー描画時のみ一時切替）、ANGLE D3D11 の GPU ゼロコピー経路を解放。さらに `requestVideoFrameCallback` による新フレーム限定更新と `texSubImage2D` インプレース書換、DWM 合成ズレの原因だった `desynchronized: true` の撤去、高リフレッシュレート（60/120/144Hz）での rAF 落ち修正を実施。
+  - **WebGL2 ゼロコピー映像転送＆30fps 固定ペーシング**：`<video>` 転送時の `UNPACK_PREMULTIPLY_ALPHA_WEBGL` を `false` に保ち（透過 PNG 画像レイヤー描画時のみ一時切替）、ANGLE D3D11 の GPU ゼロコピー経路を解放。さらに高リフレッシュレート画面（120/144/165Hz）で 70〜80fps まで空回りしていた問題を解消し、アニメ・MV ソースに合わせた **位相ロック 30fps 固定**（`1080p30` / `720p30`）へ統一。外部出力 WebRTC も 30fps・12Mbps・**GPU ハードウェア H.264 エンコード優先**へ最適化し、二重画面時のコマ落ちを解消。
   - **Zustand 購読リーク＆UI 再描画スパイクの解消**：`TrackSenseManager` 内で再生ごとにリスナーが指数増殖していた重大バグを修正し、通常再生中の不要な React 再描画・Web Audio 再設定を削減。ローカル配信サーバーの TCP `setNoDelay`・256KB バッファ最適化・DASH キュー拡張も実施。
 - **Shazam 聴き取り／映像検索中の映像カクつきを徹底排除**
   - **独立ワーカープロセス化**：Shazam 聴き取りと YouTube / Bilibili / Wikipedia 検索をすべて低優先度の Electron `UtilityProcess` へ完全分離し、動画配信サーバーが動くメインプロセスのイベントループ遅延を排除（同時実行時の最大遅延 15.8ms）。
@@ -106,7 +106,7 @@ Python や FFmpeg の別途インストールは不要です。[Releases ペー�
 #### 简体中文
 - **彻底解决常规播放偶发掉帧/微卡顿，并开启 Windows GPU 硬件解码**：
   - 修复 Windows 启动参数（移除无效 Linux `VaapiVideoDecoder`，启用 `ANGLE D3D11`、`D3D11VideoDecoder`、`DirectCompositionVideoOverlays` 与 GPU 内存缓冲视频帧，实测 `video_decode: enabled`）。
-  - 修复 WebGL2 零拷贝上传链路：仅在绘制透明 PNG 图层时临时开启 `UNPACK_PREMULTIPLY_ALPHA_WEBGL`，普通视频保持 `false` 走 GPU 硬件直传；改用 `requestVideoFrameCallback` 按新解码帧触发 + `texSubImage2D` 原地更新；移除引起 DWM 微抖动的 `desynchronized: true`；修复 60/120/144Hz 刷新率下的 rAF 掉帧。
+  - 修复 WebGL2 零拷贝上传与锁定 30fps：仅在绘制透明 PNG 图层时临时开启 `UNPACK_PREMULTIPLY_ALPHA_WEBGL`，普通视频保持 `false` 走 GPU 硬件直传；改为相位锁定 **30fps**（`1080p30` / `720p30`，消除高刷屏跑出 77–80fps 空转浪费）；外接大屏 WebRTC 同步锁定 30fps / 12Mbps 并优先选用 **GPU 硬件 H.264 编码**（替代 CPU 软编 VP8），消除双屏投屏掉帧；移除 `Now Playing` 与顶栏高频脉冲动画减少磨砂玻璃重绘。
   - 修复 `TrackSenseManager` 中 `useVJStore.subscribe()` 重复注册导致监听器指数级暴涨的隐藏泄漏，清理常规播放时的 React 高频重绘与多余 Web Audio 调用；优化本地流媒体服务 `setNoDelay`、256KB 读缓冲与 DASH 队列。
 - **彻底隔离听歌识曲 / 搜索视频时的播放卡顿**：
   - 新增低优先级 Electron `UtilityProcess`（`shazamWorker`）隔离全部识曲与 YouTube/B站/维基检索，保障主进程视频推流零阻塞（实测并发识曲+搜片时主进程最大延迟仅 15.8ms）。

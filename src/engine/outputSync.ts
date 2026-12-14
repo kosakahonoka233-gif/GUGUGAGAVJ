@@ -23,7 +23,7 @@ export class OutputBroadcaster {
   private stream: MediaStream | null = null;
   private fps: number;
 
-  constructor(canvas: HTMLCanvasElement, fps = 60) {
+  constructor(canvas: HTMLCanvasElement, fps = 30) {
     this.canvas = canvas;
     this.fps = fps;
     this.channel = new BroadcastChannel(CHANNEL_NAME);
@@ -48,6 +48,28 @@ export class OutputBroadcaster {
     }
   }
 
+  private preferHardwareH264(pc: RTCPeerConnection): void {
+    try {
+      if (typeof RTCRtpSender === 'undefined' || !RTCRtpSender.getCapabilities) return;
+      const caps = RTCRtpSender.getCapabilities('video');
+      if (!caps?.codecs?.length) return;
+      const h264 = caps.codecs.filter((c) => c.mimeType.toLowerCase() === 'video/h264');
+      if (h264.length === 0) return;
+      const others = caps.codecs.filter((c) => c.mimeType.toLowerCase() !== 'video/h264');
+      const ordered = [...h264, ...others];
+      for (const transceiver of pc.getTransceivers()) {
+        if (
+          transceiver.sender.track?.kind === 'video' &&
+          typeof transceiver.setCodecPreferences === 'function'
+        ) {
+          transceiver.setCodecPreferences(ordered);
+        }
+      }
+    } catch {
+      // Fallback to default codec order if hardware H.264 preference is unsupported
+    }
+  }
+
   private async startSession(): Promise<void> {
     this.cleanupConnection();
 
@@ -64,12 +86,17 @@ export class OutputBroadcaster {
         if (!params.encodings || params.encodings.length === 0) {
           params.encodings = [{}];
         }
-        // Raise loopback bitrate to 25 Mbps for crisp, artifact-free 1080p60 projection
-        params.encodings[0].maxBitrate = 25_000_000;
+        // Crisp, low-overhead loopback bitrate tuned for 30fps projection (avoids 1080p60 25Mbps CPU spikes)
+        const is720p = this.canvas.width <= 1280;
+        params.encodings[0].maxBitrate = is720p ? 6_000_000 : 12_000_000;
         params.encodings[0].maxFramerate = this.fps;
+        params.degradationPreference = 'maintain-framerate';
         await sender.setParameters(params).catch(() => {});
       }
     }
+
+    // Prefer GPU hardware H.264 (NVENC / QuickSync / AMF) over CPU software VP8/VP9
+    this.preferHardwareH264(this.pc);
 
     this.pc.onicecandidate = (e) => {
       if (e.candidate) {

@@ -207,7 +207,7 @@ export const TopToolbar: React.FC = () => {
               ? 'bg-studio-surface border-neon-emerald/40 text-neon-emerald'
               : 'bg-studio-surface border-neon-amber/40 text-neon-amber'
           }`}
-          title="Performance (1080p60) / Eco (720p30)"
+          title="1080p30 / 720p30"
         >
           {master.qualityPreset === 'performance' ? (
             <Zap className="w-3.5 h-3.5 shrink-0" />

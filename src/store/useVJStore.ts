@@ -202,7 +202,7 @@ export const useVJStore = create<VJStore>((set) => ({
     blackout: false,
     outputWindowOpen: false,
     qualityPreset: 'performance',
-    fps: 60,
+    fps: 30,
     activeFilters: createDefaultFilters(),
   },
 
@@ -598,7 +598,7 @@ export const useVJStore = create<VJStore>((set) => ({
       master: {
         ...state.master,
         qualityPreset,
-        fps: qualityPreset === 'performance' ? 60 : 30,
+        fps: 30,
       },
     })),
 

@@ -7,7 +7,7 @@
   "toolbar": {
     "view2Deck": "2 通道",
     "view4Deck": "4 通道",
-    "qualityPerformance": "1080p60",
+    "qualityPerformance": "1080p30",
     "qualityEco": "720p30",
     "projectorOpen": "关闭大屏",
     "projectorClosed": "大屏输出",

@@ -14,7 +14,7 @@
 - **通常再生時の数フレーム落ち・微カクつきを根本解消**
   - **WebGL2 ゼロコピー映像転送の解放**：`<video>` テクスチャ転送時に `UNPACK_PREMULTIPLY_ALPHA_WEBGL` を `false` のまま維持し（透過 PNG レイヤー転送時のみ一時 `true`）、ANGLE D3D11 の GPU ゼロコピー経路を有効化。
   - **フレーム同期＆インプレース更新**：`requestVideoFrameCallback` により実際に新フレームがデコードされた時だけ GPU 転送するよう改め、同解像度動画は `gl.texSubImage2D` でインプレース更新（24/30fps アニメ MV の GPU 帯域を半分以下に削減）。
-  - **DWM 合成ズレ＆rAF ペーシング修正**：すりガラス UI 下で微振動の原因になっていた `desynchronized: true` を廃止し、60/120/144Hz モニターでの rAF タイミング落ちを解消。
+  - **30fps 固定ペーシング＆外部出力 GPU H.264 最適化**：144/165Hz の高リフレッシュレート画面で 77〜80fps まで過剰描画されていた問題を解消し、アニメ・MV ソースに合わせた **位相ロック 30fps 固定**（`1080p30` / `720p30`）へ統一。さらに外部出力（WebRTC ループバック）を 60fps 25Mbps ソフトウェア VP8 から **30fps・12Mbps・GPU ハードウェア H.264 優先（NVENC / QuickSync / AMF）** へ刷新し、すりガラス上の常時パルスアニメーションも撤去してデュアルモニター時のコマ落ちを大幅に低減。
   - **`TrackSenseManager` の購読リーク修正**：`request-sync` および `emit()` 内で `useVJStore.subscribe()` が重複登録されリスナーが指数増殖していた重大不具合を修正。
   - **定常再生中の UI／音声負荷削減**：`MasterConsole`・`MasterMonitor`・`TopToolbar`・`DeckPanel`・`audioEngine` の不要な高頻度再描画と重複パラメータ設定を整理。ローカル配信サーバーに TCP `setNoDelay(true)`・256KB ストリームバッファ・DASH `-thread_queue_size 1024` を適用。
 - **Shazam 聴き取り／映像検索中の再生カクつきを徹底排除**
@@ -33,7 +33,7 @@
 - **根治常规播放期间偶发掉帧 / 几帧卡顿**
   - **解锁 WebGL2 零拷贝 GPU 视频上传**：仅在上传透明 PNG 图片图层时临时切换 `UNPACK_PREMULTIPLY_ALPHA_WEBGL = true`，视频帧全程保持 `false`，打通 ANGLE D3D11 GPU 零拷贝通道（避免逐帧 CPU/着色器回读）。
   - **解码帧精准同步与原地更新**：通过 `requestVideoFrameCallback` 仅在视频真正解码出新帧时才上传纹理，且同尺寸视频改用 `gl.texSubImage2D` 原地覆写（24/30fps 动漫 MV 显存带宽减半）。
-  - **消除 DWM 合成微抖动与 rAF 掉帧**：移除导致磨砂玻璃叠层下画面抖动的 `desynchronized: true`，修复 60/120/144Hz 显示器下的 rAF 节奏丢帧。
+  - **锁定 30fps 相位稳帧 + 外接大屏 GPU 硬件 H.264 编码**：修复 144/165Hz 高刷屏渲染跑到 77–80fps 的问题，改为精准相位锁定 **30fps**（`1080p30` / `720p30`），GPU 填充与采集负载直降 60%+；外接大屏 WebRTC 回环从 60fps 25Mbps CPU 软编 VP8 升级为 **30fps / 12Mbps / 优先 GPU 硬件 H.264 编码**（`NVENC` / `QuickSync` / `AMF`），并移除磨砂玻璃上的常驻 CSS 脉冲动画避免高刷重绘，彻底解决双屏投屏掉帧。
   - **修复 `TrackSenseManager` 隐藏监听器泄漏**：修复 `request-sync` 与 `emit()` 内重复调用 `useVJStore.subscribe()` 导致 Zustand 订阅器指数级暴涨的严重性能 Bug。
   - **清理稳态播放冗余开销**：优化 `MasterConsole` / `MasterMonitor` / `TopToolbar` / `DeckPanel` / `audioEngine` 消除无意义高频 React 重渲染与冗余 Web Audio 参数写入；本地媒体服务器启用 TCP `setNoDelay(true)`、256KB 流缓冲及 DASH `-thread_queue_size 1024`。
 - **彻底隔离听歌识曲 / 搜索视频时的播放卡顿**

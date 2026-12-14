@@ -7,7 +7,7 @@
   "toolbar": {
     "view2Deck": "2-Deck",
     "view4Deck": "4-Deck",
-    "qualityPerformance": "1080p60",
+    "qualityPerformance": "1080p30",
     "qualityEco": "720p30",
     "projectorOpen": "Stop Out",
     "projectorClosed": "Output",

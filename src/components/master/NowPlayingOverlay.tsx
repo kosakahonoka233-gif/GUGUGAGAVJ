@@ -285,10 +285,7 @@ const OverlayCard: React.FC<OverlayCardProps> = ({
             className="inline-flex items-center font-bold"
             style={{ color: nowPlayingColor, gap: '8px' }}
           >
-            <Radio
-              className="animate-pulse"
-              style={{ width: '22px', height: '22px' }}
-            />
+            <Radio style={{ width: '22px', height: '22px' }} />
             NOW PLAYING
           </span>
           {track.source === 'prolink' && track.deviceId && (

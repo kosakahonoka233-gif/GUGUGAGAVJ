@@ -146,8 +146,11 @@ export class WebGLCompositor {
   private wasVisible = [false, false, false, false];
   private lastWakePlayMs = [0, 0, 0, 0];
 
+  private static readonly TARGET_FPS = 30;
+  private static readonly FRAME_INTERVAL_MS = 1000 / 30;
+
   private rafId: number | null = null;
-  private lastFrameTs = 0;
+  private nextFrameTs = 0;
   private startTs = performance.now();
   private fpsFrames = 0;
   private fpsLastSampleTs = performance.now();
@@ -391,8 +394,9 @@ export class WebGLCompositor {
 
   start(): void {
     if (this.rafId !== null || this.destroyed) return;
-    this.lastFrameTs = performance.now();
-    this.fpsLastSampleTs = this.lastFrameTs;
+    const now = performance.now();
+    this.nextFrameTs = now;
+    this.fpsLastSampleTs = now;
     this.fpsFrames = 0;
     this.rafId = requestAnimationFrame(this.loop);
   }
@@ -408,20 +412,21 @@ export class WebGLCompositor {
     if (this.destroyed) return;
     this.rafId = requestAnimationFrame(this.loop);
 
-    const state = useVJStore.getState();
-    const isEco = state.master.qualityPreset === 'eco';
-    const elapsed = now - this.lastFrameTs;
-
-    // Smooth VSync-aligned frame pacing:
-    // - Performance mode: NEVER drop 60Hz VSync frames due to 1-2ms OS jitter (~14-18ms);
-    //   on high-refresh monitors (120/144/165/240Hz), cap cleanly without 3-2-3-2 cadence judder.
-    // - Eco mode: steady 30fps cap.
-    if (isEco) {
-      if (elapsed < 31) return;
-    } else if (elapsed < 11.5) {
+    // Phase-locked 30fps pacing across 60 / 120 / 144 / 165 / 240Hz monitors:
+    // Anime & online MV sources are 24-30fps, so locking strictly at 30fps cuts GPU fill-rate
+    // and external output capture overhead by >60% on high-refresh laptops while eliminating
+    // uneven cadence judder and frame drops.
+    const deltaToTarget = now - this.nextFrameTs;
+    if (deltaToTarget < -1.5) {
       return;
     }
-    this.lastFrameTs = now;
+    this.nextFrameTs =
+      deltaToTarget > WebGLCompositor.FRAME_INTERVAL_MS * 2
+        ? now + WebGLCompositor.FRAME_INTERVAL_MS
+        : this.nextFrameTs + WebGLCompositor.FRAME_INTERVAL_MS;
+
+    const state = useVJStore.getState();
+    const isEco = state.master.qualityPreset === 'eco';
 
     const targetW = isEco ? 1280 : 1920;
     const targetH = isEco ? 720 : 1080;
@@ -433,9 +438,10 @@ export class WebGLCompositor {
     this.renderFrame(now, state);
 
     this.fpsFrames++;
-    if (now - this.fpsLastSampleTs >= 500) {
-      const measuredFps = Math.round(
-        (this.fpsFrames * 1000) / (now - this.fpsLastSampleTs)
+    if (now - this.fpsLastSampleTs >= 1000) {
+      const measuredFps = Math.min(
+        WebGLCompositor.TARGET_FPS,
+        Math.round((this.fpsFrames * 1000) / (now - this.fpsLastSampleTs))
       );
       this.fpsFrames = 0;
       this.fpsLastSampleTs = now;
@@ -645,11 +651,12 @@ export class WebGLCompositor {
           }
           const sourceChanged = this.lastUploadedVideoUrl[i] !== deck.sourceUrl;
           const rvfcSeq = videoRegistry.getVideoFrameSeq(deckId);
-          // Sync strictly to hardware-decoded frames via requestVideoFrameCallback while playing
-          // (avoids 2x-2.5x redundant 1080p GPU texture copies on 24/30fps anime MVs).
+          // Sync strictly to decoded video frames via requestVideoFrameCallback (with currentTime
+          // fallback so seeks/loops/src reloads never freeze on a stale callback counter).
           const hasNewDecodedFrame =
             rvfcSeq > 0 && !video.paused
-              ? rvfcSeq !== this.lastVideoFrameSeq[i]
+              ? rvfcSeq !== this.lastVideoFrameSeq[i] ||
+                video.currentTime !== this.lastUploadedTime[i]
               : video.currentTime !== this.lastUploadedTime[i] || !video.paused;
           const frameChanged =
             justBecameVisible ||

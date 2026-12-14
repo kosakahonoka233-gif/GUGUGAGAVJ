@@ -81,7 +81,7 @@ export const MasterMonitor: React.FC = () => {
         setLiveFps(fps);
       });
       compositor.start();
-      broadcaster = new OutputBroadcaster(canvas, 60);
+      broadcaster = new OutputBroadcaster(canvas, 30);
       setWebglError(null);
     } catch (err) {
       setWebglError(err instanceof Error ? err.message : 'WebGL 2.0 init failed');
@@ -100,9 +100,7 @@ export const MasterMonitor: React.FC = () => {
         <div className="flex items-center gap-1.5 min-w-0">
           <Radio
             className={`w-3.5 h-3.5 shrink-0 ${
-              master.blackout
-                ? 'text-slate-500'
-                : 'text-red-500 animate-pulse'
+              master.blackout ? 'text-slate-500' : 'text-red-500'
             }`}
           />
           <span className="text-xs font-bold tracking-wider uppercase text-white whitespace-nowrap truncate">

@@ -7,7 +7,7 @@
   "toolbar": {
     "view2Deck": "2デッキ",
     "view4Deck": "4デッキ",
-    "qualityPerformance": "1080p60",
+    "qualityPerformance": "1080p30",
     "qualityEco": "720p30",
     "projectorOpen": "出力停止",
     "projectorClosed": "外部出力",
