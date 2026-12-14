@@ -42,7 +42,7 @@
 - **必要なときだけ開く独立フローティング窓**：起動時は開かず、上部の `Shazam` ボタンからいつでも呼び出せます。
 - **クラブの大音量でも使いやすい収音設計**：最大12秒サンプリング＋人気曲は4.5秒で即ヒット終了。自動 AGC / 手動ゲイン（0.2x〜12x）、対数 dB レベルメーター、聴き取り中だけ本アプリの音を自動ミュートする機能を搭載。
 - **アニソン・2.5次元に強い検索＆ランキング**：
-  - 日本語 Wikipedia の曖昧さ回避対策でアニメ作品名・放送期・英題/中題を特定し、YouTube と Bilibili を横断検索（**子プロセスを使わないネイティブ HTTPS 取得のため、検索中も再生中の映像がカクつきません**）。
+  - 日本語 Wikipedia の曖昧さ回避対策でアニメ作品名・放送期・英題/中題を特定し、YouTube（Innertube JSON API）と Bilibili を横断検索。**聴き取り・検索はすべて低優先度の独立ワーカープロセスと常駐 Shazam デーモンで処理されるため、検索中も本番映像がカクつきません**。
   - AI生成タグ・歌ってみた／演奏してみた・手描き・音ゲー譜面・別シーズンの映像を自動で除外。YouTube 5件＋Bilibili 5件をプラットフォーム問わず内容重視で並べ替えます：**ノンクレジット OP/ED ＞ 本編 OP/ED・挿入歌・公式 MV ＞ 2.5次元ライブ映像（ラブライブ！・バンドリ・ウマ娘・アイマス等） ＞ PV ＞ MAD**。
   - 候補下の `A / B / C / D` ボタンを押すだけで、曲名・アーティスト・ジャケット付きで対象デッキへ読み込めます。
 
@@ -68,10 +68,10 @@
 #### 7. マルチオーディオ CUE 試聴・テーマ切替・省負荷設計
 - **ヘッドホン CUE 出力**：Web Audio API の `setSinkId()` により、メイン出力（PA）とモニター出力（CUE）を別々のオーディオ機器へ分離できます。
 - **ニューモーフィズム UI（ライト／ダーク自動切替）**：OS テーマに自動追従し、日本語・簡体字中国語・英語をいつでも切替可能。日本語／中国語の PDF 説明書も同梱しています。
-- **ノートPC向けの軽量設計**：`1080p60` / `720p30` の画質切替、非表示デッキの自動スリープ、裏処理の低優先度実行により、16GB メモリのノートPCでも実測メモリ 410MB 前後で安定動作します。
+- **ノートPC向けの軽量＆GPU ハードウェアデコード設計**：Windows の `ANGLE D3D11` / `D3D11VideoDecoder` による GPU ハードウェアデコードとゼロコピー WebGL2 テクスチャ転送、`requestVideoFrameCallback` 同期更新、`1080p60` / `720p30` 画質切替、裏処理の別プロセス分離により、16GB メモリのノートPCでも安定・滑らかに動作します。
 
 ### ダウンロード（Windows 64-bit インストール不要版）
-Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.1_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
+Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から最新の Win64 ZIP（`GUGUGAGAVJ_v1.1.1_Win64.zip`）をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
 
 ---
 
@@ -81,7 +81,7 @@ Python や FFmpeg の別途インストールは不要です。[Releases ペー�
 ### 核心功能一览
 1. **四通道零拷贝 WebGL 2.0 实时合成引擎**：2/4 通道无缝切换（后台播放不中断）、任意四轨道交叉推子（`A↔B / B↔C / C↔D / D↔A`）、4 种转场特效（Fade / Wipe / Glitch / Zoom Blur）、6 种混合模式、几何变换与四边裁剪、9 项通道/主输出 GPU 滤镜、7 种多屏布局预设、一键无边框全屏外接大屏（1920×1080 1:1 像素对齐）。
 2. **全格式本地视频 + YouTube / Bilibili 直链硬解**：原生硬解 MP4/WebM + 内置 FFmpeg 实时零转码流式封装 MKV/AVI/MOV/FLV；YouTube/B站 1080p H.264 稳定流、后台 SSD 缓存、剪贴板自动读取、Cookies 认证中心（Firefox 一键同步 / 导入导出 / 内置登录）及离屏网页采集兜底。
-3. **动漫歌（Anisong）专属 Shazam 听歌识曲悬浮窗**：4.5 秒热门曲秒出 + 12 秒完整采样、自动 AGC / 手动增益、自动静音防串音；日语维基消歧义 + 零进程原生 HTTPS 双源检索（YouTube 5 + B站 5 按内容混排：NCOP/NCED ＞ 原动画 OP/ED/MV ＞ 2.5次元真人演唱会 Cut ＞ PV ＞ MAD，过滤 AI/翻唱/手书/音游谱面）。
+3. **动漫歌（Anisong）专属 Shazam 听歌识曲悬浮窗**：独立低优先级 `UtilityProcess` + 常驻 `--daemon` 识曲（热识别 ~220ms，零冷启动卡顿）、4.5 秒热门曲秒出 + 12 秒完整采样、AudioWorklet 录音与 Web Worker 异步编码；日语维基消歧义 + Innertube JSON API / B站双源检索（YouTube 5 + B站 5 按内容混排：NCOP/NCED ＞ 原动画 OP/ED/MV ＞ 2.5次元真人演唱会 Cut ＞ PV ＞ MAD，过滤 AI/翻唱/手书/音游谱面）。
 4. **Pioneer DJ / AlphaTheta Pro DJ Link 局域网直连**：自动优先 `169.254.x.x` 有线网卡，实时读取 CDJ 1–4 曲目/封面/精确 BPM/Beat Grid/On-Air 红圈与 `NEXT CUE`；支持 On-Air 自动暂停 Shazam、Beat-Sync GPU 节拍特效、可选 On-Air 自动切画面与内置虚拟 CDJ-3000 + DJM-A9 测试台。
 5. **磨砂玻璃 Now Playing 卡片（1:1 双屏同步）**：默认自动跟随主播放轨道（Mix 模式占比 > 50%），支持原地手动编辑曲名/艺人、默认 50% 磨砂透明度与浅/深色调可调、自由拖动缩放与隐藏。
 6. **独立「图片图层」多图透明 PNG 悬浮窗**：按钮位于主监视器「黑场」旁，不占用视频轨道；支持一次导入多张透明 PNG/GIF/图片，自由排序、调透明度/缩放/旋转/混合模式，在浮窗或主画面直接拖动缩放并 1:1 同步至外接大屏。
@@ -91,6 +91,28 @@ Python や FFmpeg の別途インストールは不要です。[Releases ペー�
 
 <a id="更新履歴--版本更新日志"></a>
 ## 更新履歴 / 版本更新日志
+
+### [v1.1.1] - 2026-12-14
+
+#### 日本語
+- **GPU ハードウェアデコード＆通常再生時のコマ落ち・微カクつきを根本解消**
+  - **Windows GPU デコードの完全有効化**：従来の Linux 向けフラグを改め、`ANGLE Direct3D11`・`D3D11VideoDecoder`・`DirectCompositionVideoOverlays`・`GpuMemoryBuffer` を明示有効化。Electron 実機検証にてハードウェア映像デコード（`video_decode: enabled`）と `WebGL2 Direct3D11` の稼働を確認済み。
+  - **WebGL2 ゼロコピー映像転送＆フレーム同期**：`<video>` 転送時の `UNPACK_PREMULTIPLY_ALPHA_WEBGL` を `false` に保ち（透過 PNG 画像レイヤー描画時のみ一時切替）、ANGLE D3D11 の GPU ゼロコピー経路を解放。さらに `requestVideoFrameCallback` による新フレーム限定更新と `texSubImage2D` インプレース書換、DWM 合成ズレの原因だった `desynchronized: true` の撤去、高リフレッシュレート（60/120/144Hz）での rAF 落ち修正を実施。
+  - **Zustand 購読リーク＆UI 再描画スパイクの解消**：`TrackSenseManager` 内で再生ごとにリスナーが指数増殖していた重大バグを修正し、通常再生中の不要な React 再描画・Web Audio 再設定を削減。ローカル配信サーバーの TCP `setNoDelay`・256KB バッファ最適化・DASH キュー拡張も実施。
+- **Shazam 聴き取り／映像検索中の映像カクつきを徹底排除**
+  - **独立ワーカープロセス化**：Shazam 聴き取りと YouTube / Bilibili / Wikipedia 検索をすべて低優先度の Electron `UtilityProcess` へ完全分離し、動画配信サーバーが動くメインプロセスのイベントループ遅延を排除（同時実行時の最大遅延 15.8ms）。
+  - **常駐 Shazam デーモン＆軽量 API**：`shazam_recognize.exe` に常駐 `--daemon` モードを追加（Shazam 窓を開いた直後に事前起動）し、毎回の展開・Defender スキャン負荷を撤廃（約 1.6〜2秒 → 約 220ms）。YouTube 検索も軽量な Innertube JSON API へ切替え、録音は `AudioWorklet`＋Web Worker WAV 生成へ移行、裏 SSD キャッシュも再生開始 3.5 秒後から低優先度で順次実行。
+
+#### 简体中文
+- **彻底解决常规播放偶发掉帧/微卡顿，并开启 Windows GPU 硬件解码**：
+  - 修复 Windows 启动参数（移除无效 Linux `VaapiVideoDecoder`，启用 `ANGLE D3D11`、`D3D11VideoDecoder`、`DirectCompositionVideoOverlays` 与 GPU 内存缓冲视频帧，实测 `video_decode: enabled`）。
+  - 修复 WebGL2 零拷贝上传链路：仅在绘制透明 PNG 图层时临时开启 `UNPACK_PREMULTIPLY_ALPHA_WEBGL`，普通视频保持 `false` 走 GPU 硬件直传；改用 `requestVideoFrameCallback` 按新解码帧触发 + `texSubImage2D` 原地更新；移除引起 DWM 微抖动的 `desynchronized: true`；修复 60/120/144Hz 刷新率下的 rAF 掉帧。
+  - 修复 `TrackSenseManager` 中 `useVJStore.subscribe()` 重复注册导致监听器指数级暴涨的隐藏泄漏，清理常规播放时的 React 高频重绘与多余 Web Audio 调用；优化本地流媒体服务 `setNoDelay`、256KB 读缓冲与 DASH 队列。
+- **彻底隔离听歌识曲 / 搜索视频时的播放卡顿**：
+  - 新增低优先级 Electron `UtilityProcess`（`shazamWorker`）隔离全部识曲与 YouTube/B站/维基检索，保障主进程视频推流零阻塞（实测并发识曲+搜片时主进程最大延迟仅 15.8ms）。
+  - `shazam_recognize.exe` 新增常驻 `--daemon` 模式（打开识曲窗自动预热），消除每次冷启动解压与 Defender 扫描卡顿（从 ~1.8s 降至 ~220ms）；YouTube 搜索升级为精简 Innertube JSON API；前端改用 `AudioWorkletNode` + 内联 Web Worker 异步编码 WAV；后台 DASH SSD 缓存延迟 3.5 秒低优先级串行执行。
+
+---
 
 ### [v1.1.0] - 2026-12-14
 

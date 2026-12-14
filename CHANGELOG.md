@@ -4,6 +4,46 @@
 
 ---
 
+## [v1.1.1] - 2026-12-14
+
+### 🇯🇵 日本語
+
+#### パフォーマンス改善・GPU ハードウェアデコード対応
+- **Windows GPU ハードウェアデコードの完全有効化**
+  - 誤って残っていた Linux 向け `VaapiVideoDecoder` 指定を廃止し、`--use-angle=d3d11`・`D3D11VideoDecoder`・`DirectCompositionVideoOverlays`・`--enable-gpu-memory-buffer-video-frames` を有効化（V8 ヒープ上限も 1024MB へ拡張）。Electron 実機にて `video_decode: enabled` および `ANGLE Direct3D11` の稼働を確認済み。
+- **通常再生時の数フレーム落ち・微カクつきを根本解消**
+  - **WebGL2 ゼロコピー映像転送の解放**：`<video>` テクスチャ転送時に `UNPACK_PREMULTIPLY_ALPHA_WEBGL` を `false` のまま維持し（透過 PNG レイヤー転送時のみ一時 `true`）、ANGLE D3D11 の GPU ゼロコピー経路を有効化。
+  - **フレーム同期＆インプレース更新**：`requestVideoFrameCallback` により実際に新フレームがデコードされた時だけ GPU 転送するよう改め、同解像度動画は `gl.texSubImage2D` でインプレース更新（24/30fps アニメ MV の GPU 帯域を半分以下に削減）。
+  - **DWM 合成ズレ＆rAF ペーシング修正**：すりガラス UI 下で微振動の原因になっていた `desynchronized: true` を廃止し、60/120/144Hz モニターでの rAF タイミング落ちを解消。
+  - **`TrackSenseManager` の購読リーク修正**：`request-sync` および `emit()` 内で `useVJStore.subscribe()` が重複登録されリスナーが指数増殖していた重大不具合を修正。
+  - **定常再生中の UI／音声負荷削減**：`MasterConsole`・`MasterMonitor`・`TopToolbar`・`DeckPanel`・`audioEngine` の不要な高頻度再描画と重複パラメータ設定を整理。ローカル配信サーバーに TCP `setNoDelay(true)`・256KB ストリームバッファ・DASH `-thread_queue_size 1024` を適用。
+- **Shazam 聴き取り／映像検索中の再生カクつきを徹底排除**
+  - **独立 `UtilityProcess` への完全分離**：Shazam 聴き取りおよび YouTube / Bilibili / Wikipedia 検索を低優先度（`BELOW_NORMAL`）の独立ワーカープロセス（`shazamWorker`）へ切り出し、動画配信サーバーを担うメインプロセスのイベントループ停止・GC 停止・スレッドプール競合を解消（同時実行時のメインプロセス最大遅延 15.8ms）。
+  - **常駐 `--daemon` Shazam エンジン**：`shazam_recognize.exe` に JSON-lines 常駐デーモンモードを追加し、Shazam 窓を開いた直後に事前起動（窓を閉じると自動終了）。毎回の PyInstaller 展開・Windows Defender スキャンによる CPU/ディスクスパイクを撤廃し、認識時間を約 1.6〜2秒から約 220ms へ短縮。
+  - **YouTube Innertube JSON API ＆ AudioWorklet 移行**：YouTube 検索を軽量な `youtubei/v1/search` JSON API（320×180 サムネイル）へ刷新。Shazam 側のマイク収音を `AudioWorkletNode`（`latencyHint: 'playback'`）＋インライン Web Worker による非同期 WAV 生成へ移行し、UI メーター更新も 150ms 間隔に間引き。
+  - **裏 SSD キャッシュの低負荷化**：再生開始 3.5 秒後に `PRIORITY_LOW` で1本ずつ順次キャッシュするよう変更し、`ffmpeg` の `stderr` パイプ詰まり対策と `yt-dlp` タイムアウト（25秒）を追加。
+
+---
+
+### 🇨🇳 简体中文
+
+#### 性能优化与 GPU 硬件解码修复
+- **开启 Windows GPU 硬件视频解码快路径**
+  - 移除 Windows 端无效的 Linux `VaapiVideoDecoder` 参数，显式启用 `--use-angle=d3d11`、`D3D11VideoDecoder`、`DirectCompositionVideoOverlays`、`--enable-gpu-memory-buffer-video-frames` 与 V8 1024MB 堆上限；在 Electron 实机验证确认 `video_decode: enabled` 与 `ANGLE Direct3D11` 正常生效。
+- **根治常规播放期间偶发掉帧 / 几帧卡顿**
+  - **解锁 WebGL2 零拷贝 GPU 视频上传**：仅在上传透明 PNG 图片图层时临时切换 `UNPACK_PREMULTIPLY_ALPHA_WEBGL = true`，视频帧全程保持 `false`，打通 ANGLE D3D11 GPU 零拷贝通道（避免逐帧 CPU/着色器回读）。
+  - **解码帧精准同步与原地更新**：通过 `requestVideoFrameCallback` 仅在视频真正解码出新帧时才上传纹理，且同尺寸视频改用 `gl.texSubImage2D` 原地覆写（24/30fps 动漫 MV 显存带宽减半）。
+  - **消除 DWM 合成微抖动与 rAF 掉帧**：移除导致磨砂玻璃叠层下画面抖动的 `desynchronized: true`，修复 60/120/144Hz 显示器下的 rAF 节奏丢帧。
+  - **修复 `TrackSenseManager` 隐藏监听器泄漏**：修复 `request-sync` 与 `emit()` 内重复调用 `useVJStore.subscribe()` 导致 Zustand 订阅器指数级暴涨的严重性能 Bug。
+  - **清理稳态播放冗余开销**：优化 `MasterConsole` / `MasterMonitor` / `TopToolbar` / `DeckPanel` / `audioEngine` 消除无意义高频 React 重渲染与冗余 Web Audio 参数写入；本地媒体服务器启用 TCP `setNoDelay(true)`、256KB 流缓冲及 DASH `-thread_queue_size 1024`。
+- **彻底隔离听歌识曲 / 搜索视频时的播放卡顿**
+  - **Electron `UtilityProcess` 进程隔离**：新增 `PRIORITY_BELOW_NORMAL` 独立工作进程 `shazamWorker`，接管全部 Shazam 识曲与 YouTube/B站/Wikipedia 检索，确保负责推流的 Electron 主进程事件循环完全不卡顿（实测并发识曲 + 搜索期间主进程最大延迟仅 15.8ms，0 次超过 20ms）。
+  - **常驻 `--daemon` 识曲守护进程**：为 `shazam_recognize.py/.exe` 新增 JSON-lines 常驻模式（打开 Shazam 浮窗自动预热、关闭自动退出），彻底消除每次冷启动解压 17MB 单文件与 Windows Defender 扫描引发的 CPU/磁盘毛刺，热识曲耗时由 ~1.6–2s 降至 ~220ms。
+  - **Innertube JSON API 与 AudioWorklet 异步录音**：YouTube 搜索切换为精简 `youtubei/v1/search` JSON API（约 3 倍更小载荷 + 320×180 缩略图）；Shazam 窗口切换为 `AudioWorkletNode` + 内联 Web Worker 异步封装 WAV 并节流电平表至 150ms。
+  - **低侵入后台 SSD 缓存**：DASH 后台缓存延迟 3.5 秒后以 `PRIORITY_LOW` 串行执行，排空 `ffmpeg` `stderr` 管道防止阻塞并增加 `yt-dlp` 25 秒超时保护。
+
+---
+
 ## [v1.1.0] - 2026-12-14
 
 ### 🇯🇵 日本語
