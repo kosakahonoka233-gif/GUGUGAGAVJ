@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, nativeTheme, screen, session, shell } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, nativeTheme, powerSaveBlocker, screen, session, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,8 +26,14 @@ app.commandLine.appendSwitch('enable-accelerated-video-decode');
 app.commandLine.appendSwitch('enable-accelerated-video-encode');
 app.commandLine.appendSwitch('enable-gpu-memory-buffer-video-frames');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
-// Prevent Windows 10/11 from suspending Chromium rendering on windows behind mainWindow
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-background-media-suspend');
+// Prevent Windows 10/11 & macOS from suspending Chromium rendering/video decode when minimized or occluded
+app.commandLine.appendSwitch(
+  'disable-features',
+  'CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes,BackgroundVideoTrackOptimization'
+);
 // Generous V8 heap ceiling avoids premature major Mark-Sweep-Compact GC frame-drop pauses
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=1024');
 
@@ -60,6 +66,7 @@ let outputWindow: BrowserWindow | null = null;
 let loginWindow: BrowserWindow | null = null;
 let shazamWindow: BrowserWindow | null = null;
 let layersWindow: BrowserWindow | null = null;
+let outputPowerBlockerId: number | null = null;
 const captureWindows = new Map<string, BrowserWindow>();
 const captureInFlight = new Map<string, number>();
 const mediaServer = new LocalMediaServer();
@@ -288,8 +295,8 @@ function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
-    minWidth: 640,
-    minHeight: 400,
+    minWidth: 920,
+    minHeight: 520,
     icon: getAppIconPath(),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#181c24' : '#e4e9f2',
     title: 'GUGUGAGAVJ / ググガガVJ',
@@ -302,6 +309,8 @@ function createMainWindow(): void {
       backgroundThrottling: false,
     },
   });
+
+  mainWindow.webContents.setBackgroundThrottling(false);
 
   if (VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(VITE_DEV_SERVER_URL);
@@ -450,6 +459,12 @@ function createOrToggleOutputWindow(preferredDisplayId?: number): boolean {
     },
   });
 
+  if (outputPowerBlockerId === null) {
+    outputPowerBlockerId = powerSaveBlocker.start('prevent-display-sleep');
+  }
+
+  outputWindow.webContents.setBackgroundThrottling(false);
+
   const outputUrl = VITE_DEV_SERVER_URL
     ? `${VITE_DEV_SERVER_URL}#output`
     : `file://${path.join(DIST_PATH, 'index.html')}#output`;
@@ -458,6 +473,10 @@ function createOrToggleOutputWindow(preferredDisplayId?: number): boolean {
 
   outputWindow.on('closed', () => {
     outputWindow = null;
+    if (outputPowerBlockerId !== null && powerSaveBlocker.isStarted(outputPowerBlockerId)) {
+      powerSaveBlocker.stop(outputPowerBlockerId);
+    }
+    outputPowerBlockerId = null;
     mainWindow?.webContents.send('output:status-changed', false);
   });
 

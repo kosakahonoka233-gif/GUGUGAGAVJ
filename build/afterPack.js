@@ -85,8 +85,8 @@ exports.default = async function afterPack(context) {
   if (fs.existsSync(exePath) && fs.existsSync(icoPath)) {
     await rcedit(exePath, {
       icon: icoPath,
-      'file-version': '1.1.3.0',
-      'product-version': '1.1.3',
+      'file-version': '1.2.0.0',
+      'product-version': '1.2.0',
       'version-string': {
         ProductName: 'GUGUGAGAVJ',
         FileDescription: 'GUGUGAGAVJ / ググガガVJ — Live Visual Mixing Studio',
@@ -94,7 +94,7 @@ exports.default = async function afterPack(context) {
         LegalCopyright: 'Copyright © 2026 GUGUGAGAVJ',
       },
     });
-    console.log(`  • embedded custom icon & v1.1.3 metadata -> ${exePath}`);
+    console.log(`  • embedded custom icon & v1.2.0 metadata -> ${exePath}`);
     try {
       execFileSync('ie4uinit.exe', ['-show'], { stdio: 'ignore' });
     } catch {

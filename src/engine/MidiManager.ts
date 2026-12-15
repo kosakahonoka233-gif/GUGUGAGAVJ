@@ -57,6 +57,7 @@ export interface MidiSnapshot {
   customMappings: MidiMapping[];
   lastActivity: MidiActivityEvent | null;
   ledLogCount: number;
+  jogSensitivity: number;
 }
 
 export const FACTORY_MIDI_PRESETS: MidiPreset[] = [
@@ -67,6 +68,7 @@ export const FACTORY_MIDI_PRESETS: MidiPreset[] = [
 ];
 
 const CUSTOM_STORAGE_KEY = 'gugugaga-vj-midi-custom-v1';
+const JOG_SENS_STORAGE_KEY = 'gugugaga-vj-midi-jog-sens-v1';
 const PLAYBACK_RATE_STEPS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
 function snapPlaybackRate(rate: number): number {
@@ -177,6 +179,7 @@ class MidiManagerService {
   private momentarySnapshots = new Map<string, number | boolean>();
   private lastLedSent = new Map<string, number>();
   private ledLogCount = 0;
+  private jogSensitivity = 1.0;
 
   private scrubListeners = new Set<ScrubListener>();
   private stateListeners = new Set<StateListener>();
@@ -185,6 +188,29 @@ class MidiManagerService {
 
   constructor() {
     this.customMappings = this.loadCustomMappings();
+    this.jogSensitivity = this.loadJogSensitivity();
+  }
+
+  private loadJogSensitivity(): number {
+    try {
+      const raw = localStorage.getItem(JOG_SENS_STORAGE_KEY);
+      if (!raw) return 1.0;
+      const n = Number(raw);
+      return Number.isFinite(n) ? Math.max(0.1, Math.min(3.0, n)) : 1.0;
+    } catch {
+      return 1.0;
+    }
+  }
+
+  setJogSensitivity(value: number): void {
+    const clamped = Math.round(Math.max(0.1, Math.min(3.0, value)) * 100) / 100;
+    this.jogSensitivity = clamped;
+    try {
+      localStorage.setItem(JOG_SENS_STORAGE_KEY, String(clamped));
+    } catch {
+      // Ignore storage quota errors
+    }
+    this.emitState();
   }
 
   private loadCustomMappings(): MidiMapping[] {
@@ -461,8 +487,11 @@ class MidiManagerService {
     if (mode === 'relative' && target.endsWith('.scrub')) {
       const deckId = target.split('.')[1] as DeckId;
       if (rawValue === 0) return;
-      const steps = rawValue <= 63 ? rawValue : -(128 - rawValue);
-      const deltaSec = steps * (mapping.stepSeconds ?? 0.4);
+      const rawSteps = rawValue <= 63 ? rawValue : -(128 - rawValue);
+      // Soft-clamp velocity spikes (high-res platters like DJ2GO2 Touch emit 300-600 ticks/rev)
+      const dampedSteps = Math.sign(rawSteps) * Math.min(Math.abs(rawSteps), 4);
+      const baseStep = mapping.stepSeconds ?? 0.03;
+      const deltaSec = dampedSteps * baseStep * this.jogSensitivity;
       for (const listener of this.scrubListeners) {
         listener(deckId, deltaSec);
       }
@@ -914,6 +943,7 @@ class MidiManagerService {
       customMappings: [...this.customMappings],
       lastActivity: this.lastActivity,
       ledLogCount: this.ledLogCount,
+      jogSensitivity: this.jogSensitivity,
     };
   }
 

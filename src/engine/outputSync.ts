@@ -185,6 +185,24 @@ export class OutputBroadcaster {
     this.channel.postMessage({ type: 'offer', sdp: offer } satisfies SyncSignal);
   }
 
+  /**
+   * Explicitly pushes the newly rendered WebGL canvas frame into the WebRTC stream
+   * when mainWindow is minimized/hidden and Chromium pauses BeginMainFrame compositing.
+   */
+  pushFrame(): void {
+    if (!this.stream) return;
+    const track = this.stream.getVideoTracks()[0] as
+      | (MediaStreamTrack & { requestFrame?: () => void })
+      | undefined;
+    if (track && typeof track.requestFrame === 'function') {
+      try {
+        track.requestFrame();
+      } catch {
+        // Ignore transient track state error
+      }
+    }
+  }
+
   private cleanupConnection(): void {
     if (this.pc) {
       this.pc.close();

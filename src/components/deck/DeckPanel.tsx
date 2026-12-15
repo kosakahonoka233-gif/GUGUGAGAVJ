@@ -937,14 +937,51 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
   scrubToTimeRef.current = scrubToTime;
 
   // Bind relative MIDI jog-wheel scrubbing (e.g., Numark DJ2GO2 Touch CC 6)
+  // Coalesce high-frequency platter ticks (~100Hz) so video seeking stays smooth & accurate
   useEffect(() => {
-    return midiManager.onScrub((targetDeck, deltaSeconds) => {
+    let pendingTarget: number | null = null;
+    let lastCommitMs = 0;
+    let trailTimer: number | null = null;
+
+    const commitJogSeek = () => {
+      if (trailTimer !== null) {
+        window.clearTimeout(trailTimer);
+        trailTimer = null;
+      }
+      if (pendingTarget === null) return;
+      const target = pendingTarget;
+      pendingTarget = null;
+      lastCommitMs = performance.now();
+      scrubToTimeRef.current(target, false);
+    };
+
+    const unsub = midiManager.onScrub((targetDeck, deltaSeconds) => {
       if (targetDeck !== deckId) return;
       const curDeck = useVJStore.getState().decks[deckId];
       if (!curDeck.sourceUrl || curDeck.sourceType === 'image') return;
-      scrubToTimeRef.current(curDeck.currentTime + deltaSeconds);
+      const maxDur = Math.max(knownDurationRef.current, curDeck.duration);
+      const baseTime = pendingTarget ?? curDeck.currentTime;
+      const rawNext = baseTime + deltaSeconds;
+      const nextTime =
+        maxDur > 0 ? Math.max(0, Math.min(maxDur, rawNext)) : Math.max(0, rawNext);
+      pendingTarget = nextTime;
+      // Keep UI timeline immediately responsive
+      setDeckTime(deckId, nextTime);
+
+      const now = performance.now();
+      if (now - lastCommitMs >= 36) {
+        commitJogSeek();
+      } else {
+        if (trailTimer !== null) window.clearTimeout(trailTimer);
+        trailTimer = window.setTimeout(commitJogSeek, 55);
+      }
     });
-  }, [deckId]);
+
+    return () => {
+      unsub();
+      if (trailTimer !== null) window.clearTimeout(trailTimer);
+    };
+  }, [deckId, setDeckTime]);
 
   const handleScrub = (e: React.ChangeEvent<HTMLInputElement>) => {
     scrubToTime(Number(e.target.value));
@@ -1084,8 +1121,8 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
         onDrop={handleDrop}
         className={`relative bg-black flex items-center justify-center overflow-hidden transition-colors ${
           isHorizontal
-            ? 'h-full aspect-video max-w-[48%] lg:max-w-[58%] xl:max-w-[62%] shrink-0 border-r border-studio-border'
-            : 'flex-1 min-h-[44px] border-b border-studio-border'
+            ? 'h-full aspect-video max-w-[44%] lg:max-w-[54%] xl:max-w-[60%] shrink-0 border-r border-studio-border'
+            : 'flex-1 min-h-[60px] border-b border-studio-border'
         } ${
           isDragging ? `ring-2 ring-inset ${accent.ring} bg-studio-surface/60` : ''
         }`}
@@ -1634,16 +1671,14 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
             </MidiLearnable>
           </div>
 
-          {/* Blend Mode + Crop + FX */}
+          {/* Blend Mode + Crop + FX (Always visible at quarter-screen 920x520+ in both 2-Deck & 4-Deck!) */}
           <div className="flex items-center gap-0.5 lg:gap-1 min-w-0">
             <select
               value={deck.blendMode}
               onChange={(e) =>
                 setDeckBlendMode(deckId, e.target.value as BlendMode)
               }
-              className={`${
-                isHorizontal ? 'block max-w-[76px] lg:max-w-[110px]' : 'hidden md:block max-w-[76px] lg:max-w-[100px]'
-              } h-6 lg:h-7 px-1 lg:px-1.5 rounded bg-studio-surface border border-studio-border text-[10px] lg:text-[11px] text-slate-200 focus:outline-none focus:border-neon-cyan/60 min-w-0`}
+              className="h-6 lg:h-7 px-1 lg:px-1.5 rounded bg-studio-surface border border-studio-border text-[10px] lg:text-[11px] text-slate-200 focus:outline-none focus:border-neon-cyan/60 min-w-0 max-w-[74px] lg:max-w-[110px]"
               title={t('deck.blendMode')}
             >
               {BLEND_MODES.map((mode) => (

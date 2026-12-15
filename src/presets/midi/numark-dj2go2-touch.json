@@ -8,8 +8,8 @@
     { "channel": 1, "type": "cc", "number": 9, "target": "deck.A.opacity", "mode": "absolute", "ledFeedback": false },
     { "channel": 2, "type": "cc", "number": 9, "target": "deck.B.opacity", "mode": "absolute", "ledFeedback": false },
 
-    { "channel": 1, "type": "cc", "number": 6, "target": "deck.A.scrub", "mode": "relative", "stepSeconds": 0.4, "ledFeedback": false },
-    { "channel": 2, "type": "cc", "number": 6, "target": "deck.B.scrub", "mode": "relative", "stepSeconds": 0.4, "ledFeedback": false },
+    { "channel": 1, "type": "cc", "number": 6, "target": "deck.A.scrub", "mode": "relative", "stepSeconds": 0.025, "ledFeedback": false },
+    { "channel": 2, "type": "cc", "number": 6, "target": "deck.B.scrub", "mode": "relative", "stepSeconds": 0.025, "ledFeedback": false },
 
     { "channel": 5, "type": "note", "number": 0, "target": "master.fx.strobe", "mode": "momentary", "momentaryValue": 0.85, "ledFeedback": true },
     { "channel": 5, "type": "note", "number": 1, "target": "master.fx.rgbSplit", "mode": "momentary", "momentaryValue": 0.85, "ledFeedback": true },

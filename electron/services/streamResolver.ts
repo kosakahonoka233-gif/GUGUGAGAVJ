@@ -174,8 +174,21 @@ async function tryFastBilibiliResolve(
     code?: number;
     data?: {
       dash?: {
-        video?: Array<{ height?: number; codecs?: string; baseUrl?: string; base_url?: string }>;
-        audio?: Array<{ bandwidth?: number; baseUrl?: string; base_url?: string }>;
+        video?: Array<{
+          height?: number;
+          codecs?: string;
+          baseUrl?: string;
+          base_url?: string;
+          backupUrl?: string[];
+          backup_url?: string[];
+        }>;
+        audio?: Array<{
+          bandwidth?: number;
+          baseUrl?: string;
+          base_url?: string;
+          backupUrl?: string[];
+          backup_url?: string[];
+        }>;
       };
     };
   }>(
@@ -185,6 +198,26 @@ async function tryFastBilibiliResolve(
   if (play?.code !== 0 || !play.data?.dash?.video?.length || !play.data?.dash?.audio?.length) {
     return null;
   }
+
+  // Prefer official UPOS/Akamai CDN over flaky PCDN (*.mcdn.bilivideo.cn / *.szbdyd.com)
+  const pickBestCdnUrl = (item?: {
+    baseUrl?: string;
+    base_url?: string;
+    backupUrl?: string[];
+    backup_url?: string[];
+  }): string | undefined => {
+    if (!item) return undefined;
+    const candidates = [
+      item.baseUrl,
+      item.base_url,
+      ...(item.backupUrl ?? []),
+      ...(item.backup_url ?? []),
+    ].filter((u): u is string => Boolean(u));
+    const nonPcdn = candidates.find(
+      (u) => !/(?:mcdn\.bilivideo|szbdyd\.com|pcdn)/i.test(u)
+    );
+    return nonPcdn ?? candidates[0];
+  };
 
   // Strictly pick <=1080p H.264 (avc1) video + best AAC/M4A audio
   const avcVideos = play.data.dash.video
@@ -196,8 +229,8 @@ async function tryFastBilibiliResolve(
   const bestAudio = [...play.data.dash.audio].sort(
     (a, b) => (b.bandwidth ?? 0) - (a.bandwidth ?? 0)
   )[0];
-  const vUrl = bestVideo.baseUrl || bestVideo.base_url;
-  const aUrl = bestAudio?.baseUrl || bestAudio?.base_url;
+  const vUrl = pickBestCdnUrl(bestVideo);
+  const aUrl = pickBestCdnUrl(bestAudio);
   if (!vUrl || !aUrl) return null;
 
   const streamHeaders: Record<string, string> = {

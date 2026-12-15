@@ -76,7 +76,8 @@ export const MidiPopover: React.FC = () => {
         title={t('midi.learnHint')}
       >
         <Sparkles className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden xl:inline">{t('midi.learnBtn')}</span>
+        <span className="hidden lg:inline">{t('midi.learnBtn')}</span>
+        <span className="lg:hidden">Learn</span>
       </button>
 
       {/* MIDI Hardware Status & Presets Popover Button */}
@@ -91,7 +92,7 @@ export const MidiPopover: React.FC = () => {
         title={t('midi.panelTitle')}
       >
         <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden lg:inline font-mono">
+        <span className="font-mono">
           MIDI{deviceCount > 0 ? ` · ${deviceCount}` : ''}
         </span>
       </button>
@@ -202,6 +203,27 @@ export const MidiPopover: React.FC = () => {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Jog Wheel Scrub Sensitivity (DJ2GO2 Touch / Relative Encoders) */}
+          <div className="px-2.5 py-2 rounded-lg bg-studio-bg border border-studio-border/50 space-y-1">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="text-slate-300 font-medium">
+                {t('midi.jogSensitivity')}
+              </span>
+              <span className="font-mono text-neon-cyan">
+                {snap.jogSensitivity.toFixed(2)}x
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.1}
+              max={3.0}
+              step={0.05}
+              value={snap.jogSensitivity}
+              onChange={(e) => midiManager.setJogSensitivity(Number(e.target.value))}
+              className="vj-fader w-full"
+            />
           </div>
 
           {/* Live MIDI Activity & Bidirectional LED Counter */}

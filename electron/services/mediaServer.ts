@@ -20,9 +20,20 @@ export interface MuxEntry {
   videoUrl: string;
   audioUrl: string;
   headers: Record<string, string>;
+  /** Local bounded-Range proxy URLs used when upstream CDN rejects open-ended FFmpeg GET/Range (e.g., Bilibili Akamai/UPOS) */
+  ffmpegVideoUrl?: string;
+  ffmpegAudioUrl?: string;
   cachePath?: string;
   cacheReady: boolean;
   cacheProc?: ChildProcessWithoutNullStreams | null;
+}
+
+function isBoundedRangeCdn(url: string, headers: Record<string, string>): boolean {
+  if (/bilivideo\.(?:com|cn)|akamaized\.net|szbdyd\.com|biliapi\.net/i.test(url)) {
+    return true;
+  }
+  const ref = headers['Referer'] || headers['referer'] || '';
+  return /bilibili\.com/i.test(ref);
 }
 
 const NATIVE_EXTS = new Set([
@@ -152,10 +163,21 @@ export class LocalMediaServer {
   ): string {
     this.pruneMap(this.muxTokens);
     const token = crypto.randomBytes(12).toString('hex');
+    const useLocalChunkProxy =
+      isBoundedRangeCdn(videoUrl, headers) || isBoundedRangeCdn(audioUrl, headers);
+    const ffmpegVideoUrl = useLocalChunkProxy
+      ? this.registerProxy(videoUrl, headers)
+      : videoUrl;
+    const ffmpegAudioUrl = useLocalChunkProxy
+      ? this.registerProxy(audioUrl, headers)
+      : audioUrl;
+
     const entry: MuxEntry = {
       videoUrl,
       audioUrl,
       headers,
+      ffmpegVideoUrl,
+      ffmpegAudioUrl,
       cacheReady: false,
       cacheProc: null,
     };
@@ -209,14 +231,22 @@ export class LocalMediaServer {
       .join('\r\n');
     const headerArg = headerLines ? `${headerLines}\r\n` : '';
 
-    const args: string[] = ['-y', '-loglevel', 'error', '-fflags', '+genpts'];
-    args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
-    if (headerArg) args.push('-headers', headerArg);
-    args.push('-i', entry.videoUrl);
+    const vInput = entry.ffmpegVideoUrl ?? entry.videoUrl;
+    const aInput = entry.ffmpegAudioUrl ?? entry.audioUrl;
+    const isLocalProxy = vInput.startsWith('http://127.0.0.1:');
 
-    args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
-    if (headerArg) args.push('-headers', headerArg);
-    args.push('-i', entry.audioUrl);
+    const args: string[] = ['-y', '-loglevel', 'error', '-fflags', '+genpts+discardcorrupt'];
+    if (!isLocalProxy) {
+      args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
+      if (headerArg) args.push('-headers', headerArg);
+    }
+    args.push('-i', vInput);
+
+    if (!isLocalProxy) {
+      args.push('-reconnect', '1', '-reconnect_delay_max', '3', '-rw_timeout', '15000000');
+      if (headerArg) args.push('-headers', headerArg);
+    }
+    args.push('-i', aInput);
 
     args.push(
       '-map',
@@ -407,12 +437,213 @@ export class LocalMediaServer {
     res.end('Not Found');
   }
 
+  private fetchBoundedChunk(
+    urlStr: string,
+    headers: Record<string, string>,
+    start: number,
+    end: number,
+    redirectsLeft = 4
+  ): Promise<{
+    res: http.IncomingMessage;
+    status: number;
+    total: number;
+    contentType: string;
+  }> {
+    return new Promise((resolve, reject) => {
+      const target = new URL(urlStr);
+      const transport = target.protocol === 'https:' ? https : http;
+      const outHeaders: Record<string, string> = {
+        ...headers,
+        Range: `bytes=${start}-${end}`,
+      };
+      const req = transport.request(
+        target,
+        { method: 'GET', headers: outHeaders, timeout: 15000 },
+        (upRes) => {
+          const status = upRes.statusCode ?? 0;
+          if (
+            (status === 301 || status === 302 || status === 307 || status === 308) &&
+            upRes.headers.location &&
+            redirectsLeft > 0
+          ) {
+            upRes.resume();
+            const nextUrl = new URL(upRes.headers.location, target).toString();
+            this.fetchBoundedChunk(nextUrl, headers, start, end, redirectsLeft - 1).then(
+              resolve,
+              reject
+            );
+            return;
+          }
+          if (status !== 206 && status !== 200) {
+            upRes.resume();
+            reject(new Error(`Upstream HTTP ${status}`));
+            return;
+          }
+          const cr = String(upRes.headers['content-range'] ?? '');
+          const m = /bytes\s+(\d+)-(\d+)\/(\d+)/i.exec(cr);
+          const total = m
+            ? parseInt(m[3], 10)
+            : parseInt(String(upRes.headers['content-length'] ?? '0'), 10);
+          const contentType = String(upRes.headers['content-type'] ?? 'video/mp4');
+          resolve({ res: upRes, status, total, contentType });
+        }
+      );
+      req.on('timeout', () => {
+        req.destroy(new Error('Upstream chunk timeout'));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+
+  /**
+   * Streams Bilibili overseas Akamai (`upos-hz-mirrorakam.akamaized.net`) & UPOS (`bilivideo.com`)
+   * media in bounded 2MB `Range: bytes=start-end` chunks. Both CDNs reject open-ended GET /
+   * `Range: bytes=0-` with HTTP 403 / 567, whereas bounded Range chunks return HTTP 206 100% reliably.
+   */
+  private async serveBoundedChunkedProxy(
+    entry: ProxyEntry,
+    clientReq: http.IncomingMessage,
+    clientRes: http.ServerResponse
+  ): Promise<void> {
+    const CHUNK_SIZE = 2 * 1024 * 1024; // 2MB bounded Range chunks
+    let reqStart = 0;
+    let reqEnd = Number.POSITIVE_INFINITY;
+    const hasClientRange = Boolean(clientReq.headers.range);
+    if (clientReq.headers.range) {
+      const m = /bytes=(\d*)-(\d*)/.exec(clientReq.headers.range);
+      if (m?.[1]) reqStart = parseInt(m[1], 10);
+      if (m?.[2]) reqEnd = parseInt(m[2], 10);
+    }
+
+    let closed = false;
+    let activeUp: http.IncomingMessage | null = null;
+    clientReq.on('close', () => {
+      closed = true;
+      if (activeUp) {
+        activeUp.destroy();
+        activeUp = null;
+      }
+    });
+
+    const fetchWithRetry = async (start: number, end: number) => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (closed) throw new Error('Client closed');
+        try {
+          return await this.fetchBoundedChunk(entry.targetUrl, entry.headers, start, end);
+        } catch (err) {
+          lastErr = err;
+          await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+        }
+      }
+      throw lastErr;
+    };
+
+    try {
+      const firstEnd = Math.min(reqEnd, reqStart + CHUNK_SIZE - 1);
+      const first = await fetchWithRetry(reqStart, firstEnd);
+      if (closed) {
+        first.res.destroy();
+        return;
+      }
+
+      const total = first.total;
+      if (total > 0 && reqStart >= total) {
+        first.res.resume();
+        clientRes.writeHead(416, { 'Content-Range': `bytes */${total}` });
+        clientRes.end();
+        return;
+      }
+
+      const finalEnd = total > 0 ? Math.min(reqEnd, total - 1) : firstEnd;
+      const respLen = Math.max(0, finalEnd - reqStart + 1);
+
+      if (hasClientRange && total > 0) {
+        clientRes.writeHead(206, {
+          'Content-Type': first.contentType,
+          'Content-Range': `bytes ${reqStart}-${finalEnd}/${total}`,
+          'Content-Length': respLen,
+          'Accept-Ranges': 'bytes',
+        });
+      } else {
+        const hdrs: Record<string, string | number> = {
+          'Content-Type': first.contentType,
+          'Accept-Ranges': 'bytes',
+        };
+        if (total > 0) hdrs['Content-Length'] = total;
+        clientRes.writeHead(200, hdrs);
+      }
+
+      if ((clientReq.method ?? 'GET').toUpperCase() === 'HEAD') {
+        first.res.destroy();
+        clientRes.end();
+        return;
+      }
+
+      const pipeChunk = (upRes: http.IncomingMessage): Promise<void> =>
+        new Promise((resolve, reject) => {
+          activeUp = upRes;
+          upRes.on('data', (chunk: Buffer) => {
+            if (closed || clientRes.writableEnded) {
+              upRes.destroy();
+              return;
+            }
+            if (!clientRes.write(chunk)) {
+              upRes.pause();
+              clientRes.once('drain', () => {
+                if (!closed && !upRes.destroyed) upRes.resume();
+              });
+            }
+          });
+          upRes.on('end', () => {
+            activeUp = null;
+            resolve();
+          });
+          upRes.on('error', (err) => {
+            activeUp = null;
+            reject(err);
+          });
+        });
+
+      await pipeChunk(first.res);
+      let cursor =
+        first.status === 200 ? finalEnd + 1 : Math.min(firstEnd, finalEnd) + 1;
+      while (!closed && !clientRes.writableEnded && total > 0 && cursor <= finalEnd) {
+        const nextEnd = Math.min(finalEnd, cursor + CHUNK_SIZE - 1);
+        const next = await fetchWithRetry(cursor, nextEnd);
+        if (closed) {
+          next.res.destroy();
+          break;
+        }
+        await pipeChunk(next.res);
+        cursor = nextEnd + 1;
+      }
+
+      if (!closed && !clientRes.writableEnded) {
+        clientRes.end();
+      }
+    } catch (err) {
+      if (!clientRes.headersSent) {
+        clientRes.writeHead(502);
+        clientRes.end(`Upstream proxy error: ${err instanceof Error ? err.message : String(err)}`);
+      } else if (!clientRes.writableEnded) {
+        clientRes.end();
+      }
+    }
+  }
+
   private serveProxiedStream(
     entry: ProxyEntry,
     clientReq: http.IncomingMessage,
     clientRes: http.ServerResponse,
     redirectsLeft = 4
   ): void {
+    if (isBoundedRangeCdn(entry.targetUrl, entry.headers)) {
+      void this.serveBoundedChunkedProxy(entry, clientReq, clientRes);
+      return;
+    }
+
     const target = new URL(entry.targetUrl);
     const transport = target.protocol === 'https:' ? https : http;
 
@@ -627,45 +858,45 @@ export class LocalMediaServer {
       .join('\r\n');
     const headerArg = headerLines ? `${headerLines}\r\n` : '';
 
+    const vInput = entry.ffmpegVideoUrl ?? entry.videoUrl;
+    const aInput = entry.ffmpegAudioUrl ?? entry.audioUrl;
+    const isLocalProxy = vInput.startsWith('http://127.0.0.1:');
+
     const args: string[] = [
       '-loglevel',
       'error',
-      '-probesize',
-      '256k',
-      '-analyzeduration',
-      '200000',
       '-fflags',
-      '+nobuffer+genpts+discardcorrupt',
-      '-flags',
-      'low_delay',
+      '+genpts+discardcorrupt',
     ];
-    args.push(
-      '-thread_queue_size',
-      '1024',
-      '-reconnect',
-      '1',
-      '-reconnect_delay_max',
-      '3',
-      '-rw_timeout',
-      '15000000'
-    );
-    if (headerArg) args.push('-headers', headerArg);
+    args.push('-thread_queue_size', '1024');
+    if (!isLocalProxy) {
+      args.push(
+        '-reconnect',
+        '1',
+        '-reconnect_delay_max',
+        '3',
+        '-rw_timeout',
+        '15000000'
+      );
+      if (headerArg) args.push('-headers', headerArg);
+    }
     if (startSeconds > 0) args.push('-ss', startSeconds.toFixed(2));
-    args.push('-i', entry.videoUrl);
+    args.push('-i', vInput);
 
-    args.push(
-      '-thread_queue_size',
-      '1024',
-      '-reconnect',
-      '1',
-      '-reconnect_delay_max',
-      '3',
-      '-rw_timeout',
-      '15000000'
-    );
-    if (headerArg) args.push('-headers', headerArg);
+    args.push('-thread_queue_size', '1024');
+    if (!isLocalProxy) {
+      args.push(
+        '-reconnect',
+        '1',
+        '-reconnect_delay_max',
+        '3',
+        '-rw_timeout',
+        '15000000'
+      );
+      if (headerArg) args.push('-headers', headerArg);
+    }
     if (startSeconds > 0) args.push('-ss', startSeconds.toFixed(2));
-    args.push('-i', entry.audioUrl);
+    args.push('-i', aInput);
 
     // Zero-transcode H.264 DASH video + audio muxing into fragmented MP4:
     // Use pure stream copy (-c:a copy) for AAC/M4A audio even on seeks for instant startup;
@@ -682,8 +913,6 @@ export class LocalMediaServer {
     args.push(
       '-avoid_negative_ts',
       'make_zero',
-      '-max_interleave_delta',
-      '0',
       '-movflags',
       'frag_keyframe+empty_moov+default_base_moof',
       '-f',

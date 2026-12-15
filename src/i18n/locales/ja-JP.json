@@ -2,7 +2,7 @@
   "app": {
     "title": "ググガガVJ",
     "subtitle": "ライブ VJ ミキサー",
-    "phaseBadge": "v1.1.3"
+    "phaseBadge": "v1.2.0"
   },
   "toolbar": {
     "view2Deck": "2デッキ",
@@ -235,7 +235,8 @@
     "importedOk": "{{count}} 件のカスタム割当を読み込みました",
     "clearedOk": "カスタム割当をリセットしました",
     "simulatorTitle": "仮想MIDIテスト（機器なし確認用）",
-    "sendTest": "送信"
+    "sendTest": "送信",
+    "jogSensitivity": "ジョグホイール感度（DJ2GO2 等）"
   },
   "prolink": {
     "toolbarTooltip": "Pioneer DJ / AlphaTheta Pro DJ Link LAN 接続",

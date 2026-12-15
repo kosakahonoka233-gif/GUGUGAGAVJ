@@ -2,7 +2,7 @@
   "app": {
     "title": "GUGUGAGAVJ",
     "subtitle": "实时视觉混音演出台",
-    "phaseBadge": "v1.1.3"
+    "phaseBadge": "v1.2.0"
   },
   "toolbar": {
     "view2Deck": "2 通道",
@@ -235,7 +235,8 @@
     "importedOk": "已导入 {{count}} 条自定义绑定",
     "clearedOk": "已清空自定义 MIDI 绑定",
     "simulatorTitle": "无硬件模拟测试（可配合 MIDI Learn 测试）",
-    "sendTest": "触发"
+    "sendTest": "触发",
+    "jogSensitivity": "转盘搓动灵敏度（DJ2GO2 等）"
   },
   "prolink": {
     "toolbarTooltip": "Pioneer DJ / AlphaTheta Pro DJ Link 局域网直连监听",

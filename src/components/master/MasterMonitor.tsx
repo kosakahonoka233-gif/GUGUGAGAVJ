@@ -77,11 +77,17 @@ export const MasterMonitor: React.FC = () => {
     let broadcaster: OutputBroadcaster | null = null;
 
     try {
-      compositor = new WebGLCompositor(canvas, (fps) => {
-        setLiveFps(fps);
-      });
-      compositor.start();
       broadcaster = new OutputBroadcaster(canvas, 30);
+      compositor = new WebGLCompositor(
+        canvas,
+        (fps) => {
+          setLiveFps(fps);
+        },
+        () => {
+          broadcaster?.pushFrame();
+        }
+      );
+      compositor.start();
       setWebglError(null);
     } catch (err) {
       setWebglError(err instanceof Error ? err.message : 'WebGL 2.0 init failed');
@@ -263,13 +269,10 @@ export const MasterMonitor: React.FC = () => {
             title={t('layers.windowTitle')}
           >
             <Layers className="w-3 h-3 shrink-0" />
-            <span className="hidden lg:inline">
+            <span>
               {t('layers.toolbarBtn')}
               {visibleLayerCount > 0 ? ` · ${visibleLayerCount}` : ''}
             </span>
-            {visibleLayerCount > 0 && (
-              <span className="lg:hidden font-mono">{visibleLayerCount}</span>
-            )}
           </button>
 
           <MidiLearnable target="master.blackout" preferredMode="toggle">
@@ -284,7 +287,7 @@ export const MasterMonitor: React.FC = () => {
               title={t('master.blackout')}
             >
               <EyeOff className="w-3 h-3 shrink-0" />
-              <span className="hidden md:inline">{t('master.blackout')}</span>
+              <span>{t('master.blackout')}</span>
             </button>
           </MidiLearnable>
         </div>

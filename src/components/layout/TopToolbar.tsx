@@ -141,7 +141,7 @@ export const TopToolbar: React.FC = () => {
   };
 
   return (
-    <header className="h-9 lg:h-12 shrink-0 bg-studio-panel border-b border-studio-border px-1.5 lg:px-2.5 flex items-center justify-between gap-1 lg:gap-2 select-none overflow-visible">
+    <header className="h-10 lg:h-12 shrink-0 bg-studio-panel border-b border-studio-border px-2 lg:px-2.5 flex items-center justify-between gap-1 lg:gap-2 select-none overflow-visible">
       {/* Brand & Version */}
       <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
         <img
@@ -149,7 +149,7 @@ export const TopToolbar: React.FC = () => {
           alt="GUGUGAGAVJ"
           className="w-6 h-6 lg:w-7 lg:h-7 rounded-lg object-cover shadow-neon-cyan border border-studio-border shrink-0"
         />
-        <div className="hidden md:flex flex-col justify-center leading-tight">
+        <div className="flex flex-col justify-center leading-tight">
           <div className="flex items-center gap-1.5 whitespace-nowrap">
             <span className="font-bold tracking-wide text-xs lg:text-sm text-white whitespace-nowrap">
               {t('app.title')}
@@ -177,8 +177,7 @@ export const TopToolbar: React.FC = () => {
           title={t('toolbar.view2Deck')}
         >
           <Columns2 className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">{t('toolbar.view2Deck')}</span>
-          <span className="lg:hidden font-mono font-bold">2D</span>
+          <span>{t('toolbar.view2Deck')}</span>
         </button>
         <button
           type="button"
@@ -191,8 +190,7 @@ export const TopToolbar: React.FC = () => {
           title={t('toolbar.view4Deck')}
         >
           <Grid2x2 className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">{t('toolbar.view4Deck')}</span>
-          <span className="lg:hidden font-mono font-bold">4D</span>
+          <span>{t('toolbar.view4Deck')}</span>
         </button>
       </div>
 
@@ -206,7 +204,7 @@ export const TopToolbar: React.FC = () => {
               master.qualityPreset === 'performance' ? 'eco' : 'performance'
             )
           }
-          className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-xs font-mono border transition-colors whitespace-nowrap shrink-0 ${
+          className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-[11px] lg:text-xs font-mono border transition-colors whitespace-nowrap shrink-0 ${
             master.qualityPreset === 'performance'
               ? 'bg-studio-surface border-neon-emerald/40 text-neon-emerald'
               : 'bg-studio-surface border-neon-amber/40 text-neon-amber'
@@ -218,7 +216,7 @@ export const TopToolbar: React.FC = () => {
           ) : (
             <Leaf className="w-3.5 h-3.5 shrink-0" />
           )}
-          <span className="hidden xl:inline">
+          <span className="hidden lg:inline">
             {master.qualityPreset === 'performance'
               ? t('toolbar.qualityPerformance')
               : t('toolbar.qualityEco')}
@@ -235,7 +233,7 @@ export const TopToolbar: React.FC = () => {
         <button
           type="button"
           onClick={() => void window.luminaAPI?.toggleShazamWindow()}
-          className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+          className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-[11px] lg:text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
             shazamOpen
               ? 'bg-neon-magenta/20 border-neon-magenta text-neon-magenta shadow-neon-magenta'
               : 'bg-studio-surface border-studio-border text-slate-200 hover:border-neon-magenta/50 hover:text-neon-magenta'
@@ -243,7 +241,7 @@ export const TopToolbar: React.FC = () => {
           title={t('shazam.windowTitle')}
         >
           <Disc3 className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">{t('shazam.toolbarBtn')}</span>
+          <span>{t('shazam.toolbarBtn')}</span>
         </button>
 
         {/* Web MIDI Hardware Controller + MIDI Learn */}
@@ -260,7 +258,7 @@ export const TopToolbar: React.FC = () => {
           <button
             type="button"
             onClick={handleToggleProjector}
-            className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded-l text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded-l text-[11px] lg:text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
               master.outputWindowOpen
                 ? 'bg-neon-emerald/20 border-neon-emerald text-neon-emerald shadow-neon-emerald'
                 : 'bg-studio-surface border-studio-border text-slate-200 hover:border-neon-cyan/50 hover:text-neon-cyan'
@@ -272,7 +270,7 @@ export const TopToolbar: React.FC = () => {
             }
           >
             <MonitorUp className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden lg:inline">
+            <span>
               {master.outputWindowOpen
                 ? t('toolbar.projectorOpen')
                 : t('toolbar.projectorClosed')}

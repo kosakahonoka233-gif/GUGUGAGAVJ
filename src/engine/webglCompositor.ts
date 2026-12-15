@@ -150,17 +150,26 @@ export class WebGLCompositor {
   private static readonly FRAME_INTERVAL_MS = 1000 / 30;
 
   private rafId: number | null = null;
+  private bgWorker: Worker | null = null;
+  private bgWorkerUrl: string | null = null;
+  private lastRafTs = 0;
   private nextFrameTs = 0;
   private startTs = performance.now();
   private fpsFrames = 0;
   private fpsLastSampleTs = performance.now();
   private lastReportedFps = -1;
   private onFpsUpdate?: (fps: number) => void;
+  private onBackgroundFrame?: () => void;
   private destroyed = false;
 
-  constructor(canvas: HTMLCanvasElement, onFpsUpdate?: (fps: number) => void) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    onFpsUpdate?: (fps: number) => void,
+    onBackgroundFrame?: () => void
+  ) {
     this.canvas = canvas;
     this.onFpsUpdate = onFpsUpdate;
+    this.onBackgroundFrame = onBackgroundFrame;
 
     // Omit `desynchronized: true` so Windows DWM + ANGLE D3D11 DirectComposition maintains
     // steady triple-buffered VSync pacing without micro-judder under frosted-glass overlays.
@@ -396,9 +405,11 @@ export class WebGLCompositor {
     if (this.rafId !== null || this.destroyed) return;
     const now = performance.now();
     this.nextFrameTs = now;
+    this.lastRafTs = now;
     this.fpsLastSampleTs = now;
     this.fpsFrames = 0;
     this.rafId = requestAnimationFrame(this.loop);
+    this.startBackgroundHeartbeat();
   }
 
   stop(): void {
@@ -406,12 +417,60 @@ export class WebGLCompositor {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.stopBackgroundHeartbeat();
+  }
+
+  /**
+   * Unthrottled 30fps Web Worker heartbeat:
+   * - Zero work when mainWindow is visible (rAF is firing smoothly).
+   * - The instant mainWindow is minimized or hidden (Windows DWM pauses rAF!),
+   *   this Worker seamlessly drives WebGL compositing & WebRTC frame push at a locked 30fps
+   *   so the external projector output stays 100% fluid with zero stutter!
+   */
+  private startBackgroundHeartbeat(): void {
+    if (this.bgWorker || typeof Worker === 'undefined') return;
+    try {
+      const code = `const id = setInterval(() => postMessage(0), 33); self.onmessage = () => clearInterval(id);`;
+      const blob = new Blob([code], { type: 'application/javascript' });
+      this.bgWorkerUrl = URL.createObjectURL(blob);
+      const worker = new Worker(this.bgWorkerUrl);
+      worker.onmessage = () => {
+        if (this.destroyed || this.rafId === null) return;
+        const now = performance.now();
+        // Only step in when the window is hidden/minimized or rAF has stalled > 55ms
+        if (!document.hidden && now - this.lastRafTs < 55) return;
+        this.tickCompositor(now, true);
+      };
+      this.bgWorker = worker;
+    } catch {
+      // Fallback ignored if Workers are unavailable
+    }
+  }
+
+  private stopBackgroundHeartbeat(): void {
+    if (this.bgWorker) {
+      try {
+        this.bgWorker.postMessage('stop');
+        this.bgWorker.terminate();
+      } catch {
+        // Ignore terminate error
+      }
+      this.bgWorker = null;
+    }
+    if (this.bgWorkerUrl) {
+      URL.revokeObjectURL(this.bgWorkerUrl);
+      this.bgWorkerUrl = null;
+    }
   }
 
   private loop = (now: number): void => {
     if (this.destroyed) return;
+    this.lastRafTs = now;
     this.rafId = requestAnimationFrame(this.loop);
+    this.tickCompositor(now, false);
+  };
 
+  private tickCompositor(now: number, fromBackgroundWorker: boolean): void {
     // Phase-locked 30fps pacing across 60 / 120 / 144 / 165 / 240Hz monitors:
     // Anime & online MV sources are 24-30fps, so locking strictly at 30fps cuts GPU fill-rate
     // and external output capture overhead by >60% on high-refresh laptops while eliminating
@@ -435,7 +494,13 @@ export class WebGLCompositor {
       this.canvas.height = targetH;
     }
 
-    this.renderFrame(now, state);
+    this.renderFrame(now, state, fromBackgroundWorker);
+
+    if (fromBackgroundWorker) {
+      // Explicitly flush GPU queue & nudge CanvasCaptureMediaStreamTrack when DWM pauses BeginMainFrame
+      this.gl.flush();
+      this.onBackgroundFrame?.();
+    }
 
     this.fpsFrames++;
     if (now - this.fpsLastSampleTs >= 1000) {
@@ -450,9 +515,13 @@ export class WebGLCompositor {
         this.onFpsUpdate?.(measuredFps);
       }
     }
-  };
+  }
 
-  private renderFrame(now: number, state: ReturnType<typeof useVJStore.getState>): void {
+  private renderFrame(
+    now: number,
+    state: ReturnType<typeof useVJStore.getState>,
+    fromBackgroundWorker = false
+  ): void {
     const gl = this.gl;
     const { decks, master } = state;
     const elapsedSec = (now - this.startTs) * 0.001;
@@ -653,11 +722,12 @@ export class WebGLCompositor {
           const rvfcSeq = videoRegistry.getVideoFrameSeq(deckId);
           // Sync strictly to decoded video frames via requestVideoFrameCallback (with currentTime
           // fallback so seeks/loops/src reloads never freeze on a stale callback counter).
-          const hasNewDecodedFrame =
-            rvfcSeq > 0 && !video.paused
-              ? rvfcSeq !== this.lastVideoFrameSeq[i] ||
-                video.currentTime !== this.lastUploadedTime[i]
-              : video.currentTime !== this.lastUploadedTime[i] || !video.paused;
+          const hasNewDecodedFrame = fromBackgroundWorker
+            ? !video.paused || video.currentTime !== this.lastUploadedTime[i]
+            : rvfcSeq > 0 && !video.paused
+            ? rvfcSeq !== this.lastVideoFrameSeq[i] ||
+              video.currentTime !== this.lastUploadedTime[i]
+            : video.currentTime !== this.lastUploadedTime[i] || !video.paused;
           const frameChanged =
             justBecameVisible ||
             sourceChanged ||

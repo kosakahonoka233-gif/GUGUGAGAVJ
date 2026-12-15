@@ -2,7 +2,7 @@
   "app": {
     "title": "GUGUGAGAVJ",
     "subtitle": "Live Visual Mixing Studio",
-    "phaseBadge": "v1.1.3"
+    "phaseBadge": "v1.2.0"
   },
   "toolbar": {
     "view2Deck": "2-Deck",
@@ -235,7 +235,8 @@
     "importedOk": "Imported {{count}} custom bindings",
     "clearedOk": "Cleared custom MIDI bindings",
     "simulatorTitle": "Virtual MIDI Tester (Hardware-Free)",
-    "sendTest": "Send"
+    "sendTest": "Send",
+    "jogSensitivity": "Jog Wheel Sensitivity (DJ2GO2, etc.)"
   },
   "prolink": {
     "toolbarTooltip": "Pioneer DJ / AlphaTheta Pro DJ Link LAN Listener",

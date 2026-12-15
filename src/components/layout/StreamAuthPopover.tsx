@@ -147,7 +147,7 @@ export const StreamAuthPopover: React.FC = () => {
         ) : (
           <KeyRound className="w-3.5 h-3.5 shrink-0" />
         )}
-        <span className="hidden xl:inline">
+        <span className="hidden lg:inline">
           {isLoaded ? t('auth.loadedBadge') : t('auth.button')}
         </span>
       </button>

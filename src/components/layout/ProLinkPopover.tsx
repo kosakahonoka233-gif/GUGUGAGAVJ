@@ -127,8 +127,7 @@ export const ProLinkPopover: React.FC = () => {
         title={t('prolink.toolbarTooltip')}
       >
         <span className={`w-2 h-2 rounded-full shrink-0 ${dotStyle}`} />
-        <span className="hidden md:inline">{badgeText}</span>
-        <span className="md:hidden">{isOn ? 'LINK' : 'LNK'}</span>
+        <span>{badgeText}</span>
         {isLive && ts.liveBpm > 0 && (
           <span className="hidden xl:inline text-[10px] opacity-85">
             · {Math.round(ts.liveBpm)}
