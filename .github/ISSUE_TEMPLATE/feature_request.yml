@@ -1,0 +1,35 @@
+name: "✨ 機能リクエスト・MIDI プリセット要望 / Feature Request"
+description: "欲しい機能・UI 改善・対応 MIDI コントローラーの提案 / 提出新功能、体验优化或新 MIDI 预设建议"
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        「現場でこういう機能が欲しい！」というアイデアをぜひ教えてください🐧✨
+        欢迎分享你在 VJ 现场想要的新功能或优化点子！
+  - type: dropdown
+    id: category
+    attributes:
+      label: "カテゴリ / 类别"
+      options:
+        - "映像・エフェクト・レイアウト / 画面与特效"
+        - "アニソン Shazam・検索精度 / 听歌识曲与检索"
+        - "Pro DJ Link・Now Playing / CDJ 联动"
+        - "MIDI コントローラー・プリセット追加 / MIDI 硬件映射"
+        - "UI・操作性 / 界面与交互"
+        - "その他 / 其他"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "解決したい課題・シーン / 使用场景与痛点"
+      placeholder: "どのような場面で不便を感じたか、何ができると嬉しいか教えてください。"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "理想の動作・詳細（任意）/ 期望效果或补充说明（可选）"
+      placeholder: "MIDI プリセット要望の場合は、機種名や割り当てたい操作も書いていただけると助かります。"

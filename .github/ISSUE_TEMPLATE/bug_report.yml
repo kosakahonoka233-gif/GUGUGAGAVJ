@@ -1,0 +1,53 @@
+name: "🐛 バグ報告 / Bug Report"
+description: "不具合やエラーを報告する / 反馈 Bug 或异常问题"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不具合のご報告ありがとうございます！確認しやすくなるよう、分かる範囲でご記入ください。
+        感谢反馈问题！请尽量填写以下信息以便快速定位修复。
+  - type: dropdown
+    id: os
+    attributes:
+      label: "OS / 使用系统"
+      options:
+        - "Windows 11 (x64)"
+        - "Windows 10 (x64)"
+        - "macOS (Apple Silicon M1/M2/M3/M4)"
+        - "その他 / Other"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "アプリのバージョン / 软件版本"
+      placeholder: "例：v1.2.1"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "起きている現象 / 问题描述"
+      placeholder: "どのような操作をしたときに、何が起きたかを教えてください。"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "再現手順 / 复现步骤"
+      placeholder: |
+        1. 〜を開く
+        2. 〜をクリックする
+        3. 〜のエラーが出る / 画面が止まる
+  - type: input
+    id: hardware
+    attributes:
+      label: "使用機材（任意）/ 相关硬件设备（可选）"
+      placeholder: "例：CDJ-3000 + DJM-A9 / Numark DJ2GO2 Touch / 外部モニター 1080p"
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: "スクリーンショット・ログ（任意）/ 截图或报错信息（可选）"
+      placeholder: "ここに画像をドラッグ＆ドロップできます（個人情報や Cookie などは含めないでください）"

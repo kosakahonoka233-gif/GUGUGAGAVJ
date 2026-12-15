@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "📦 最新版ダウンロード / Releases"
+    url: "https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"
+    about: "Windows / macOS 最新バージョンの入手はこちら / 获取最新双平台安装包"
+  - name: "📖 使い方・インストールガイド / README"
+    url: "https://github.com/kosakahonoka233-gif/GUGUGAGAVJ#readme"
+    about: "機能一覧・Mac 1行インストール手順・よくある質問 / 查看完整说明文档"

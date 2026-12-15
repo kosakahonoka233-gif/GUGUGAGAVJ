@@ -23,6 +23,7 @@
     <a href="#日本語"><strong>日本語</strong></a> ·
     <a href="#中文说明"><strong>简体中文</strong></a> ·
     <a href="#更新履歴--版本更新日志"><strong>更新履歴 / Changelog</strong></a> ·
+    <a href="./CONTRIBUTING.md"><strong>コントリビューション / 参与贡献</strong></a> ·
     <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.2.1)</strong></a>
   </p>
   <p>
@@ -36,6 +37,20 @@
 > - 🇯🇵 **「ググガガVJ / GUGUGAGAVJ」は永久無料・ソース公開プロジェクトであり、今後も一切商用化・有料化しません。** 体験期限・機能制限・透かし・アカウント登録・課金要素は一切ありません。アニクラやクラブ現場の VJ の皆さまに、ずっと無料で安心して使っていただけます。また、本プロジェクトのコードやビルド済みアプリを第三者が販売・有料配布・商用製品へ組み込むことも禁止しています（[PolyForm Noncommercial 1.0.0](./LICENSE)）。
 > - 🇨🇳 **「GUGUGAGAVJ / ググガガVJ」承诺永久免费开源、永不商用、永不收费。** 绝无试用期限、功能锁、水印、账号登录或任何付费墙，欢迎所有 VJ 爱好者免费使用、学习、修改与非商用分享；同时严禁任何个人或机构将本项目代码或安装包用于商业售卖、付费分发或集成至商用产品（详见 [LICENSE](./LICENSE)）。
 > - 🇬🇧 **GUGUGAGAVJ is permanently free, source-open, and will never be commercialized.** No trials, no paywalls, no watermarks, no subscriptions — ever. Free for personal study, non-commercial forks, and live VJ/DJ performances; commercial resale or integration into paid products is strictly prohibited under [PolyForm Noncommercial 1.0.0](./LICENSE).
+
+### 画面プレビュー / 界面与功能预览
+
+<p align="center">
+  <img src="docs/screenshots/hero-light-ui.jpg" alt="ググガガVJ ライトテーマ UI 全体" width="100%" />
+</p>
+
+| アニソン特化 Shazam（聴き取り → 公式映像即読込） | Pioneer Pro DJ Link × すりガラス Now Playing |
+| :---: | :---: |
+| <img src="docs/screenshots/anisong-shazam.jpg" alt="Anisong Shazam" /> | <img src="docs/screenshots/pro-dj-link-now-playing.jpg" alt="Pro DJ Link & Now Playing" /> |
+| **4デッキ同時合成（7レイアウト）＆ 内蔵 WebGL エフェクト** | **Web MIDI 4機種プリセット ＆ MIDI Learn（倍速対応）** |
+| <img src="docs/screenshots/webgl-gpu-fx.jpg" alt="4-Deck & Built-in WebGL GPU FX" /> | <img src="docs/screenshots/web-midi-learn.jpg" alt="Web MIDI & MIDI Learn" /> |
+
+<sub>※ プレビュー内の映像は公式 YouTube チャンネル公開映像を使用しています（アニプレックス チャンネル ／ SHOCHIKU animeチャンネル【公式】／ 乃紫(noa)）。</sub>
 
 ---
 
