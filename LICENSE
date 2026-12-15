@@ -1,73 +1,158 @@
+PolyForm Noncommercial License 1.0.0
+(SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0)
+
 Copyright (c) 2026 GUGUGAGAVJ (kosakahonoka233-gif)
-All Rights Reserved.
+
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+## Acceptance
+
+In order to get any license under these terms, you must agree to them as both
+strict obligations and conditions to all your licenses.
+
+## Copyright License
+
+The licensor grants you a copyright license for the software to do everything
+you might do with the software that would otherwise infringe the licensor's
+copyright in it for any permitted purpose. However, you may only distribute
+the software according to Distribution License and make changes or new works
+based on the software according to Changes and New Works License.
+
+## Distribution License
+
+The licensor grants you an additional copyright license to distribute copies
+of the software. Your license to distribute covers distributing the software
+with changes and new works permitted under Changes and New Works License.
+
+## Notices
+
+You must ensure that anyone who gets a copy of any part of the software from
+you also gets a copy of these terms or the URL for them above, as well as
+copies of any plain-text lines beginning with `Required Notice:` that the
+licensor provided with the software.
+
+Required Notice: Copyright (c) 2026 GUGUGAGAVJ (kosakahonoka233-gif) — https://github.com/kosakahonoka233-gif/GUGUGAGAVJ
+
+## Changes and New Works License
+
+The licensor grants you an additional copyright license to make changes and
+new works based on the software for any permitted purpose.
+
+## Patent License
+
+The licensor grants you a patent license for the software that covers patent
+claims the licensor can license, or becomes able to license, that you would
+infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose.
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public
+knowledge, personal study, private entertainment, hobby projects, amateur
+pursuits, or religious observance, without any anticipated commercial
+application, is use for a permitted purpose.
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research
+organization, public safety or health organization, environmental protection
+organization, or government institution is use for a permitted purpose
+regardless of the source of funding or obligations resulting from the funding.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do
+not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses
+to anyone else, or prevent the licensor from granting licenses to anyone else.
+These terms do not imply any other licenses.
+
+## Patent Defense
+
+If you make any written claim that the software infringes or contributes to
+infringement of any patent, your patent license for the software granted under
+these terms ends immediately. If your company makes such a claim, your patent
+license ends immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these
+terms, or done anything with the software not covered by your licenses, your
+licenses can nonetheless continue if you come into full compliance with these
+terms, and take practical steps to correct past violations, within 32 days of
+receiving notice. Otherwise, all your licenses end immediately.
+
+## No Liability
+
+As far as the law allows, the software comes as is, without any warranty or
+condition, and the licensor will not be liable to you for any damages arising
+out of these terms or the use or nature of the software, under any kind of
+legal claim.
+
+## Definitions
+
+- The **licensor** is the individual or entity offering these terms, and the
+  **software** is the software the licensor makes available under these terms.
+- **You** refers to the individual or entity agreeing to these terms.
+- **Your company** is any legal entity, sole proprietorship, or other kind of
+  organization that you work for, plus all organizations that have control
+  over, are under the control of, or are under common control with that
+  organization. **Control** means ownership of substantially all the assets
+  of an entity, or the power to direct its management and policies by vote,
+  contract, or otherwise. Control can be direct or indirect.
+- **Your licenses** are all the licenses granted to you for the software
+  under these terms.
+- **Use** means anything you do with the software requiring one of your
+  licenses.
 
 ================================================================================
-ENGLISH — SOURCE-AVAILABLE / ALL RIGHTS RESERVED
+ADDITIONAL PERMISSION — LIVE VJ / DJ PERFORMANCE USE
 ================================================================================
 
-This repository makes the source code of GUGUGAGAVJ (ググガガVJ) publicly
-visible strictly for reference, transparency, and personal learning.
-This is NOT an open-source license.
-
-Permitted:
-  1. You may download and use official releases of GUGUGAGAVJ free of charge
-     for personal use and live VJ/DJ performances.
-  2. You may view the source code for personal study and submit bug reports,
-     feature suggestions, or pull requests to the official repository:
-     https://github.com/kosakahonoka233-gif/GUGUGAGAVJ
-
-Prohibited (without prior written permission from the copyright holder):
-  1. Copying, modifying, adapting, or creating derivative works from the
-     source code, shaders, icons, UI assets, or documentation.
-  2. Redistributing, mirroring, repackaging, or republishing the source code
-     or compiled binaries on any platform, whether free or paid.
-  3. Any commercial use, sale, paid licensing, or bundling of this software
-     or any portion of its code/assets into another product or service.
-  4. Removing or altering copyright notices, branding, or authorship credits.
-
-Disclaimer:
-  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-  IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
-  DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.
-
-Third-Party Components:
-  Third-party libraries and external tools referenced or bundled with this
-  application remain subject to their respective licenses.
+As an explicit additional permission granted by the copyright holder:
+Using the unmodified official application as an end-user tool during live
+VJ/DJ performances, club events, or Anikura events (whether free or ticketed)
+is permitted free of charge. However, selling, paid licensing, commercial
+redistribution, or incorporating this software or any derivative work into a
+commercial/paid product or service remains strictly prohibited without prior
+written authorization from the copyright holder.
 
 ================================================================================
-日本語 — 著作権および利用条件（All Rights Reserved）
+日本語サマリー（参考訳）
 ================================================================================
 
-本リポジトリは「ググガガVJ / GUGUGAGAVJ」のソースコードを学習・透明性確認の
-目的で公開していますが、オープンソースライセンスではありません。すべての権利は
-著作権者（kosakahonoka233-gif）に帰属します。
+本プロジェクトは **PolyForm Noncommercial License 1.0.0（非商用ライセンス）**
+のもとでソースコードを公開しています。
 
-許可されること：
-  ・公式 GitHub Releases から配布されるバイナリを、個人利用およびクラブ・
-    アニクラ等の現場 VJ パフォーマンスで無料利用すること。
-  ・ソースコードを個人の学習目的で閲覧すること、および公式リポジトリへ
-    Issue や Pull Request を送ること。
+・許可されること：
+  - 個人利用・学習・改変・フォーク・非商用での再配布（必ず著作権表示と
+    本ライセンスを保持してください）。
+  - クラブ・アニクラ等の VJ / DJ 現場でのツール利用（入場有料イベントを含む）。
 
-事前書面許可なく禁止されること：
-  ・ソースコード、シェーダー、アイコン、ドキュメント等の無断複製・改変・
-    二次創作物の公開。
-  ・無償・有償を問わず、ソースコードやビルド済みバイナリの再配布・再パッケージ。
-  ・商用利用、販売、有料サービスや他製品への組み込み。
-  ・著作権表示や作者表記の削除・改ざん。
+・禁止されること（著作権者の書面許可がない場合）：
+  - 本ソフトまたは改変版・派生ソフトの販売、有料配布、商用ライセンス提供。
+  - 本ソフトのソースコード・シェーダー・素材を商用製品や有料サービスへ組み込むこと。
+  - 著作権表示・原作者表記（Required Notice）の削除。
 
 ================================================================================
-简体中文 — 版权与许可声明（保留所有权利 / All Rights Reserved）
+简体中文摘要（仅供参考）
 ================================================================================
 
-本仓库公开「GUGUGAGAVJ / ググガガVJ」源代码仅供透明查阅与个人学习，
-不构成开源许可，作者（kosakahonoka233-gif）保留所有权利。
+本项目采用 **PolyForm Noncommercial License 1.0.0（非商业软件许可协议）**
+开放源代码：
 
-允许行为：
-  ・免费下载官方 GitHub Releases 发布的成品程序，用于个人学习及现场 VJ 演出。
-  ・出于个人学习目的阅读源码，以及向本官方仓库提交 Issue 或 Pull Request。
+・允许行为：
+  - 免费下载使用、阅读源码、修改、Fork 及**非商业用途**的二次分享与衍生开发
+    （必须保留原作者版权声明与本协议文件）。
+  - 在个人学习及 Club / Anikura 等现场 VJ / DJ 演出中免费使用官方软件（含售票活动）。
 
-未经版权方事先书面许可，严禁以下行为：
-  ・复制、修改、改编本项目的源代码、Shader、图标、界面素材或文档并公开发布。
-  ・以免费或收费形式二次打包、搬运、镜像或重新分发源码及编译产物。
-  ・任何形式的商业使用、售卖、付费授权，或将本软件代码/素材集成至其他产品。
-  ・删除、隐藏或篡改版权声明与原作者署名。
+・禁止行为（未经原作者事先书面授权）：
+  - 售卖本软件或任何修改/衍生版本，或以付费试用、付费授权等方式商业化变现。
+  - 将本项目的源代码、Shader 或素材集成到任何商业/收费软件或服务中。
+  - 删除或篡改原作者版权声明（Required Notice）。
