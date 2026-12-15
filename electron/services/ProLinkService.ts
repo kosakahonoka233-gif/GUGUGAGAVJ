@@ -62,6 +62,7 @@ export interface ProLinkDeckState {
   beat: number;
   beatInMeasure: number; // 1..4 (0 if stopped/empty)
   faderPosition: number; // 0..1
+  mixerShare: number; // 0..1 share of active DJ mixer output
   track: ProLinkTrackMetadata | null;
   loadedAt: number | null;
   onAirSince: number | null;
@@ -250,6 +251,7 @@ export class ProLinkService extends EventEmitter {
 
   private lastStateEmitTs = 0;
   private pendingStateTimer: NodeJS.Timeout | null = null;
+  private lastDominantOnAirDeviceId: number | null = null;
 
   /**
    * Scans local IPv4 interfaces, tagging wired Ethernet & Pioneer 169.254.x.x Link-Local
@@ -444,6 +446,7 @@ export class ProLinkService extends EventEmitter {
       beat: 0,
       beatInMeasure: 0,
       faderPosition: 0,
+      mixerShare: 0,
       track: null,
       loadedAt: null,
       onAirSince: null,
@@ -483,7 +486,8 @@ export class ProLinkService extends EventEmitter {
       pitchPercent,
       beat: state.beat ?? prev.beat,
       beatInMeasure: state.beatInMeasure ?? 0,
-      faderPosition: isOnAir ? Math.max(prev.faderPosition, 1) : 0,
+      faderPosition: isOnAir ? (prev.faderPosition > 0.05 ? prev.faderPosition : 1) : 0,
+      mixerShare: prev.mixerShare,
       onAirSince,
     };
 
@@ -677,6 +681,7 @@ export class ProLinkService extends EventEmitter {
       beat: 1,
       beatInMeasure: 1,
       faderPosition: 1,
+      mixerShare: 1,
       track: t1,
       loadedAt: now,
       onAirSince: now,
@@ -696,6 +701,7 @@ export class ProLinkService extends EventEmitter {
       beat: 0,
       beatInMeasure: 1,
       faderPosition: 0,
+      mixerShare: 0,
       track: t2,
       loadedAt: now,
       onAirSince: null,
@@ -894,6 +900,7 @@ export class ProLinkService extends EventEmitter {
     this.decks.clear();
     this.lastTrackKeyByDeck.clear();
     this.lastBeatByDeck.clear();
+    this.lastDominantOnAirDeviceId = null;
     this.status = 'offline';
     this.error = null;
     this.emitStateNow();
@@ -910,17 +917,71 @@ export class ProLinkService extends EventEmitter {
     const sortedDecks = Array.from(this.decks.values()).sort(
       (a, b) => a.deviceId - b.deviceId
     );
+
+    // Compute DJ Mixer output share across all active On-Air playing CDJs.
+    // Falls back to playing CDJs when no Pro DJ Link mixer broadcasts isOnAir (e.g., analog mixer rigs).
+    const onAirPlaying = sortedDecks.filter(
+      (d) => d.isOnAir && d.isPlaying && d.faderPosition > 0.01
+    );
+    const anyOnAirFlag = sortedDecks.some((d) => d.isOnAir);
+    const fallbackPlaying =
+      onAirPlaying.length === 0 && !anyOnAirFlag
+        ? sortedDecks.filter((d) => d.isPlaying && d.track !== null)
+        : [];
+    const activePool = onAirPlaying.length > 0 ? onAirPlaying : fallbackPlaying;
+    const totalFader = activePool.reduce(
+      (sum, d) => sum + Math.max(onAirPlaying.length > 0 ? d.faderPosition : 1, 0),
+      0
+    );
+
+    const shareByDevice = new Map<number, number>();
+    for (const d of activePool) {
+      const weight = onAirPlaying.length > 0 ? Math.max(0, d.faderPosition) : 1;
+      shareByDevice.set(d.deviceId, totalFader > 0 ? weight / totalFader : 0);
+    }
+
+    if (activePool.length === 1) {
+      onAirDeviceId = activePool[0].deviceId;
+    } else if (activePool.length > 1) {
+      // Primary rule: highest DJ Mixer share (>50% or strictly highest fader wins).
+      // Tie-breaker (e.g., equal 50/50 faders or binary On-Air DJMs):
+      // prefer Master CDJ -> keep previously dominant CDJ to avoid flicker -> newest onAirSince.
+      let maxShare = -1;
+      for (const d of activePool) {
+        const s = shareByDevice.get(d.deviceId) ?? 0;
+        if (s > maxShare) maxShare = s;
+      }
+      const leaders = activePool.filter(
+        (d) => maxShare - (shareByDevice.get(d.deviceId) ?? 0) <= 0.015
+      );
+      if (leaders.length === 1) {
+        onAirDeviceId = leaders[0].deviceId;
+      } else {
+        const masterLeader = leaders.find((d) => d.isMaster);
+        const prevLeader =
+          this.lastDominantOnAirDeviceId !== null
+            ? leaders.find((d) => d.deviceId === this.lastDominantOnAirDeviceId)
+            : undefined;
+        if (masterLeader) {
+          onAirDeviceId = masterLeader.deviceId;
+        } else if (prevLeader) {
+          onAirDeviceId = prevLeader.deviceId;
+        } else {
+          leaders.sort((a, b) => (b.onAirSince ?? 0) - (a.onAirSince ?? 0));
+          onAirDeviceId = leaders[0].deviceId;
+        }
+      }
+    }
+
+    this.lastDominantOnAirDeviceId = onAirDeviceId;
+
     for (const d of sortedDecks) {
-      decksObj[d.deviceId] = { ...d };
+      const mixerShare = Math.round((shareByDevice.get(d.deviceId) ?? 0) * 1000) / 1000;
+      decksObj[d.deviceId] = { ...d, mixerShare };
       if (d.isMaster && d.effectiveBpm > 0) {
         masterBpm = d.effectiveBpm;
       }
-      if (d.isOnAir && d.isPlaying) {
-        // Prefer master deck if multiple are On-Air, otherwise lowest device ID
-        if (onAirDeviceId === null || d.isMaster) {
-          onAirDeviceId = d.deviceId;
-        }
-      } else if (d.track && (d.loadedAt ?? 0) >= latestCueTs) {
+      if (d.deviceId !== onAirDeviceId && d.track && (d.loadedAt ?? 0) >= latestCueTs) {
         latestCueTs = d.loadedAt ?? 0;
         nextCueDeviceId = d.deviceId;
       }

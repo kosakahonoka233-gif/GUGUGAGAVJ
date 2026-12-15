@@ -89,14 +89,14 @@ export const App: React.FC = () => {
     <div className="h-screen w-screen flex flex-col bg-studio-bg text-slate-100 overflow-hidden">
       <TopToolbar />
 
-      <main className="flex-1 min-h-0 p-3 grid grid-cols-12 gap-3.5">
+      <main className="flex-1 min-h-0 p-1.5 lg:p-3 grid grid-cols-12 gap-1.5 lg:gap-3">
         {/* Left: 2-Deck / 4-Deck Workspace */}
         <div className="col-span-7 xl:col-span-8 min-h-0">
           <DeckGrid />
         </div>
 
         {/* Right: Master Program Monitor & Performance Console */}
-        <div className="col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-3.5">
+        <div className="col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-1.5 lg:gap-3">
           <MasterMonitor />
           <MasterConsole />
         </div>

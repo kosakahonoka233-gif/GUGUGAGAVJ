@@ -288,8 +288,8 @@ function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
-    minWidth: 1120,
-    minHeight: 720,
+    minWidth: 640,
+    minHeight: 400,
     icon: getAppIconPath(),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#181c24' : '#e4e9f2',
     title: 'GUGUGAGAVJ / ググガガVJ',

@@ -67,6 +67,20 @@ export const FACTORY_MIDI_PRESETS: MidiPreset[] = [
 ];
 
 const CUSTOM_STORAGE_KEY = 'gugugaga-vj-midi-custom-v1';
+const PLAYBACK_RATE_STEPS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+
+function snapPlaybackRate(rate: number): number {
+  let best = PLAYBACK_RATE_STEPS[2];
+  let bestDist = Infinity;
+  for (const step of PLAYBACK_RATE_STEPS) {
+    const d = Math.abs(rate - step);
+    if (d < bestDist) {
+      bestDist = d;
+      best = step;
+    }
+  }
+  return best;
+}
 
 const BOOLEAN_TARGETS = new Set([
   'master.blackout',
@@ -99,6 +113,7 @@ const BOOLEAN_TARGETS = new Set([
 
 function inferDefaultMode(target: string, msgType: MidiMsgType): MidiBindingMode {
   if (target === 'master.autoTransition') return 'trigger';
+  if (target.endsWith('.playbackRate')) return msgType === 'note' ? 'trigger' : 'absolute';
   if (target.endsWith('.scrub')) return 'relative';
   if (BOOLEAN_TARGETS.has(target)) return 'toggle';
   if (msgType === 'note') return 'momentary';
@@ -442,7 +457,7 @@ class MidiManagerService {
     const norm = Math.max(0, Math.min(1, rawValue / 127));
     const { target, mode } = mapping;
 
-    // Relative encoder scrubbing (e.g., Numark DJ2GO2 Touch Jog Wheel CC 6: 1..63 = +fwd, 127..65 = -back)
+    // Relative encoder scrubbing / playback rate stepping
     if (mode === 'relative' && target.endsWith('.scrub')) {
       const deckId = target.split('.')[1] as DeckId;
       if (rawValue === 0) return;
@@ -453,11 +468,27 @@ class MidiManagerService {
       }
       return;
     }
+    if (mode === 'relative' && target.endsWith('.playbackRate')) {
+      const deckId = target.split('.')[1] as DeckId;
+      if (rawValue === 0) return;
+      const dir = rawValue <= 63 ? 1 : -1;
+      const cur = store.decks[deckId]?.playbackRate ?? 1.0;
+      const curIdx = Math.max(0, PLAYBACK_RATE_STEPS.indexOf(snapPlaybackRate(cur)));
+      const nextIdx = Math.max(0, Math.min(PLAYBACK_RATE_STEPS.length - 1, curIdx + dir));
+      store.setDeckPlaybackRate(deckId, PLAYBACK_RATE_STEPS[nextIdx]);
+      return;
+    }
 
-    // One-shot Trigger (e.g., Auto-Transition)
+    // One-shot Trigger (e.g., Auto-Transition, or cycling Deck Playback Rate via Note/Pad)
     if (mode === 'trigger') {
       if (rawValue > 0 && target === 'master.autoTransition') {
         this.runAutoTransition();
+      } else if (rawValue > 0 && target.endsWith('.playbackRate')) {
+        const deckId = target.split('.')[1] as DeckId;
+        const cur = store.decks[deckId]?.playbackRate ?? 1.0;
+        const curIdx = Math.max(0, PLAYBACK_RATE_STEPS.indexOf(snapPlaybackRate(cur)));
+        const nextIdx = (curIdx + 1) % PLAYBACK_RATE_STEPS.length;
+        store.setDeckPlaybackRate(deckId, PLAYBACK_RATE_STEPS[nextIdx]);
       }
       return;
     }
@@ -490,6 +521,14 @@ class MidiManagerService {
     if (mode === 'toggle') {
       const isPress = mapping.type === 'cc' ? rawValue >= 64 : rawValue > 0;
       if (!isPress) return;
+      if (target.endsWith('.playbackRate')) {
+        const deckId = target.split('.')[1] as DeckId;
+        const cur = store.decks[deckId]?.playbackRate ?? 1.0;
+        const curIdx = Math.max(0, PLAYBACK_RATE_STEPS.indexOf(snapPlaybackRate(cur)));
+        const nextIdx = (curIdx + 1) % PLAYBACK_RATE_STEPS.length;
+        store.setDeckPlaybackRate(deckId, PLAYBACK_RATE_STEPS[nextIdx]);
+        return;
+      }
       const cur = Boolean(this.readTargetValue(target));
       this.writeBooleanTarget(target, !cur);
       return;
@@ -527,6 +566,7 @@ class MidiManagerService {
       if (parts[2] === 'visualMute') return deck.opacity <= 0.001;
       if (parts[2] === 'play') return deck.isPlaying;
       if (parts[2] === 'loop') return deck.isLooping;
+      if (parts[2] === 'playbackRate') return deck.playbackRate;
       if (parts[2] === 'rotation') return deck.transform.rotation;
       if (parts[2] === 'scale') return deck.transform.scale;
       if (parts[2] === 'fx' && parts[3]) {
@@ -606,6 +646,9 @@ class MidiManagerService {
       const deckId = parts[1] as DeckId;
       if (parts[2] === 'opacity') {
         store.setDeckOpacity(deckId, clamped);
+      } else if (parts[2] === 'playbackRate') {
+        const idx = Math.round(clamped * (PLAYBACK_RATE_STEPS.length - 1));
+        store.setDeckPlaybackRate(deckId, PLAYBACK_RATE_STEPS[idx]);
       } else if (parts[2] === 'gain') {
         store.setDeckGain(deckId, clamped * 1.5);
       } else if (parts[2] === 'rotation') {
@@ -653,6 +696,8 @@ class MidiManagerService {
       const deckId = parts[1] as DeckId;
       if (parts[2] === 'opacity') {
         store.setDeckOpacity(deckId, Math.max(0, Math.min(1, rawVal)));
+      } else if (parts[2] === 'playbackRate') {
+        store.setDeckPlaybackRate(deckId, snapPlaybackRate(rawVal));
       } else if (parts[2] === 'gain') {
         store.setDeckGain(deckId, Math.max(0, Math.min(1.5, rawVal)));
       } else if (parts[2] === 'rotation') {
@@ -702,6 +747,7 @@ class MidiManagerService {
     const val = this.readTargetValue(target);
     if (typeof val === 'boolean') return val;
     if (target.endsWith('.hue')) return Math.abs(val) > 5;
+    if (target.endsWith('.playbackRate')) return Math.abs(val - 1.0) > 0.01;
     if (target.endsWith('.saturation') || target.endsWith('.contrast')) {
       return Math.abs(val - 1) > 0.05;
     }

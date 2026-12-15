@@ -6,7 +6,7 @@
     <a href="#日本語"><strong>日本語</strong></a> ·
     <a href="#中文说明"><strong>简体中文</strong></a> ·
     <a href="#更新履歴--版本更新日志"><strong>更新履歴 / Changelog</strong></a> ·
-    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.1.2)</strong></a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.1.3)</strong></a>
   </p>
   <p>
     <code>Electron 33</code> · <code>React 18</code> · <code>TypeScript</code> · <code>WebGL 2.0 (GLSL ES 3.00)</code> · <code>Web Audio API</code> · <code>Web MIDI</code> · <code>Pro DJ Link</code> · <code>ShazamIO</code>
@@ -158,6 +158,32 @@ brew install --cask --no-quarantine gugugagavj
 
 <a id="更新履歴--版本更新日志"></a>
 ## 更新履歴 / 版本更新日志
+
+### [v1.1.3] - 2026-12-15
+
+#### 日本語
+- **Pro DJ Link 接続時の Now Playing を DJ ミキサー出力比率（シェア）に完全連動**
+  - Pro DJ Link 稼働中は、DJ ミキサー上で最も出力比率が高い（50%超／フェーダー優勢な）再生中 CDJ の曲名・アーティスト・ジャケット・BPM を自動で Now Playing カードへ反映（On-Air 非対応ミキサー環境でも再生中マスター CDJ へ自動フォールバック）。
+  - `LINK` パネル各デッキにリアルタイムの `MIX xx%` 比率バッジを表示。シミュレーターモードでは各 CDJ のフェーダーを直接スライドして、50%超での Now Playing 自動切替を手元で検証可能。
+- **2デッキ／4デッキの小画面レイアウト刷新（画面 1/4 サイズ `640×400` まで縮小対応）**
+  - **2デッキ表示の無駄な左右黒帯を解消**：2デッキモードを「左に 16:9 映像プレビュー、右に操作パネル」の横並びカード設計へ刷新し、狭いウィンドウでも映像がくっきり大きく表示されるよう改善。
+  - **4デッキ最小化時に `CUE` ボタンが隠れる不具合を修正**：最小ウィンドウサイズを `640×400`（ノート PC 画面の約 1/4）まで解放し、上部ツールバー・デッキ操作欄・マスターコンソールをレスポンシブ最適化。4デッキ最小サイズでも `CUE`・再生・ループ・倍速・不透明度・ミュート・音量スライダーが切れずにすべて操作可能。
+- **MIDI Learn で再生速度（倍速セレクタ）の割り当てに対応**
+  - 各デッキの再生速度ドロップダウン（`0.5x〜2.0x`）を MIDI Learn 対象に追加。ノブ／フェーダー（CC）での連続切替、パッド／ボタン（Note）での順次サイクル、ロータリーエンコーダー（相対値）での段階増減に対応し、MIDI Learn モード中に OS 標準メニューが開いて選択できない問題も解消。
+- **macOS（Apple Silicon `arm64`）版も同時に v1.1.3 へ更新**
+
+#### 简体中文
+- **Pro DJ Link 使用时 Now Playing 全面联动 DJ 端实时曲目与 Mixer 占比**：
+  - Pro DJ Link 在线时，Now Playing 磨砂玻璃小窗优先依据 DJ 调音台各路推子占比（>50% 或推子最高者胜出，非联动模拟调音台自动回退至主播放 CDJ）实时切换当前曲目、艺人、封面与 BPM，切歌响应更快且防误触抖动。
+  - `LINK` 面板新增各 CDJ 实时 `MIX xx%` 占比徽章；虚拟测试台模式下的推子条升级为可拖动滑块，无真机也能直接拖动验证 >50% 自动切卡。
+- **2/4 通道小窗口深度重构，支持缩小至屏幕 1/4（最低 `640×400`）**：
+  - **彻底消除 2 通道左右大黑边**：2 通道模式升级为「左侧紧凑 16:9 监视器 + 右侧操控栏」横向卡片布局，去掉两侧多余黑边并放大画面有效面积。
+  - **修复 4 通道最小窗看不见 `CUE` 按钮**：降低最小窗口限制至 `640×400`，重构顶栏、通道控制条与主控台的紧凑自适应排版，即使 4 通道拉至极小 1/4 屏，`CUE`、播放、循环、倍速、不透明度、静音与音量推子依然 100% 完整可见可点。
+- **支持 MIDI Learn 绑定倍速钮（`0.5x–2.0x`）**：
+  - 为四通道倍速选择器接入 `MidiLearnable` 与完整 MIDI 引擎映射（旋钮/推子 CC 映射档位、打击垫/按键 Note 循环切换、相对编码器步进增减），并修复 MIDI Learn 模式下点击下拉框被系统菜单拦截选不上的问题。
+- **macOS（Apple Silicon `arm64`）版同步云端构建发布 v1.1.3**
+
+---
 
 ### [v1.1.2] - 2026-12-14
 

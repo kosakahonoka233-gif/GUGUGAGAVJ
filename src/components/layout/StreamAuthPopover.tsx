@@ -133,7 +133,7 @@ export const StreamAuthPopover: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+        className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
           isLoaded
             ? 'bg-neon-emerald/15 border-neon-emerald text-neon-emerald shadow-neon-emerald'
             : open
@@ -147,13 +147,13 @@ export const StreamAuthPopover: React.FC = () => {
         ) : (
           <KeyRound className="w-3.5 h-3.5 shrink-0" />
         )}
-        <span className="hidden lg:inline">
+        <span className="hidden xl:inline">
           {isLoaded ? t('auth.loadedBadge') : t('auth.button')}
         </span>
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[340px] bg-studio-panel border border-studio-border rounded-lg shadow-2xl p-3 space-y-3 z-50">
+        <div className="absolute right-0 mt-2 w-[340px] max-w-[92vw] max-h-[82vh] overflow-y-auto bg-studio-panel border border-studio-border rounded-lg shadow-2xl p-3 space-y-3 z-50">
           {/* Header */}
           <div className="border-b border-studio-border pb-2 flex items-start justify-between gap-2">
             <div>

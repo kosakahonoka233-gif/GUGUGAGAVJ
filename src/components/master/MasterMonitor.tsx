@@ -96,14 +96,14 @@ export const MasterMonitor: React.FC = () => {
   return (
     <section className="flex flex-col bg-studio-panel border border-studio-border rounded-lg overflow-visible">
       {/* Monitor Header */}
-      <div className="h-9 px-2.5 bg-studio-surface border-b border-studio-border rounded-t-lg flex items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <div className="h-7 lg:h-9 px-1.5 lg:px-2.5 bg-studio-surface border-b border-studio-border rounded-t-lg flex items-center justify-between gap-1">
+        <div className="flex items-center gap-1 lg:gap-1.5 min-w-0">
           <Radio
             className={`w-3.5 h-3.5 shrink-0 ${
               master.blackout ? 'text-slate-500' : 'text-red-500'
             }`}
           />
-          <span className="text-xs font-bold tracking-wider uppercase text-white whitespace-nowrap truncate">
+          <span className="text-[10px] lg:text-xs font-bold tracking-wider uppercase text-white whitespace-nowrap truncate">
             {t('master.programTitle')}
           </span>
           <span
@@ -255,7 +255,7 @@ export const MasterMonitor: React.FC = () => {
           <button
             type="button"
             onClick={() => void window.luminaAPI?.toggleLayersWindow()}
-            className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-1 px-1.5 lg:px-2 py-0.5 lg:py-1 rounded text-[10px] lg:text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 ${
               layersOpen || visibleLayerCount > 0
                 ? 'bg-neon-violet/20 border-neon-violet text-neon-violet'
                 : 'bg-studio-bg border-studio-border text-slate-300 hover:border-neon-violet/50 hover:text-neon-violet'
@@ -263,24 +263,28 @@ export const MasterMonitor: React.FC = () => {
             title={t('layers.windowTitle')}
           >
             <Layers className="w-3 h-3 shrink-0" />
-            <span>
+            <span className="hidden lg:inline">
               {t('layers.toolbarBtn')}
               {visibleLayerCount > 0 ? ` · ${visibleLayerCount}` : ''}
             </span>
+            {visibleLayerCount > 0 && (
+              <span className="lg:hidden font-mono">{visibleLayerCount}</span>
+            )}
           </button>
 
           <MidiLearnable target="master.blackout" preferredMode="toggle">
             <button
               type="button"
               onClick={toggleBlackout}
-              className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-mono font-bold border transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1 px-1.5 lg:px-2 py-0.5 lg:py-1 rounded text-[10px] lg:text-[11px] font-mono font-bold border transition-colors whitespace-nowrap shrink-0 ${
                 master.blackout
                   ? 'bg-red-500/25 border-red-500 text-red-400'
                   : 'bg-studio-bg border-studio-border text-slate-300 hover:border-red-500/50 hover:text-red-300'
               }`}
+              title={t('master.blackout')}
             >
               <EyeOff className="w-3 h-3 shrink-0" />
-              <span>{t('master.blackout')}</span>
+              <span className="hidden md:inline">{t('master.blackout')}</span>
             </button>
           </MidiLearnable>
         </div>
@@ -322,9 +326,9 @@ export const MasterMonitor: React.FC = () => {
         <StageOverlayLayer variant="preview" />
 
         {/* Bottom HUD */}
-        <div className="absolute bottom-2 left-2 right-2 z-30 flex items-center justify-between text-[10px] font-mono text-slate-300 pointer-events-none">
+        <div className="absolute bottom-1 lg:bottom-2 left-1.5 lg:left-2 right-1.5 lg:right-2 z-30 flex items-center justify-between text-[8px] lg:text-[10px] font-mono text-slate-300 pointer-events-none">
           <MasterFpsBadge />
-          <span className="px-1.5 py-0.5 rounded bg-black/75 border border-white/10">
+          <span className="px-1 lg:px-1.5 py-0.5 rounded bg-black/75 border border-white/10 truncate max-w-[60%]">
             {master.outputSource === 'PGM'
               ? `XFADE ${master.crossfaderLeft} ${Math.round((1 - master.crossfader) * 100)}% / ${master.crossfaderRight} ${Math.round(master.crossfader * 100)}%`
               : `DIRECT OUT · DECK ${master.outputSource}`}

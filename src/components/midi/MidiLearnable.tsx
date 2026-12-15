@@ -41,9 +41,13 @@ export const MidiLearnable: React.FC<MidiLearnableProps> = ({
 
   return (
     <div className={`relative ${className}`}>
-      {children}
+      <div className="pointer-events-none contents">{children}</div>
       <button
         type="button"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();

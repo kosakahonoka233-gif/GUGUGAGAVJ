@@ -188,3 +188,31 @@ input[type='range'].vj-crossfader::-webkit-slider-thumb {
   background: rgb(var(--studio-border));
   border-radius: 9999px;
 }
+
+/* Compact / Quarter-Screen Window Ergonomics (<= 1024px wide or <= 620px tall) */
+@media (max-width: 1024px), (max-height: 620px) {
+  input[type='range'].vj-fader::-webkit-slider-runnable-track {
+    height: 4px;
+  }
+
+  input[type='range'].vj-fader::-webkit-slider-thumb {
+    height: 12px;
+    width: 9px;
+    margin-top: -4px;
+  }
+
+  input[type='range'].vj-crossfader::-webkit-slider-runnable-track {
+    height: 6px;
+  }
+
+  input[type='range'].vj-crossfader::-webkit-slider-thumb {
+    height: 18px;
+    width: 12px;
+    margin-top: -6px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+}

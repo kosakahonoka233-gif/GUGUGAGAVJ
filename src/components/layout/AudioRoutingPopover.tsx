@@ -48,7 +48,7 @@ export const AudioRoutingPopover: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+        className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
           open
             ? 'bg-neon-amber/20 border-neon-amber text-neon-amber shadow-neon-amber'
             : 'bg-studio-surface border-studio-border text-slate-200 hover:border-neon-amber/50 hover:text-neon-amber'
@@ -60,7 +60,7 @@ export const AudioRoutingPopover: React.FC = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-72 bg-studio-panel border border-studio-border rounded-lg shadow-2xl p-3 space-y-3 z-50">
+        <div className="absolute right-0 mt-2 w-72 max-w-[92vw] max-h-[82vh] overflow-y-auto bg-studio-panel border border-studio-border rounded-lg shadow-2xl p-3 space-y-3 z-50">
           <div className="flex items-center justify-between border-b border-studio-border pb-2">
             <span className="text-xs font-semibold text-white">
               {t('audio.routingTitle')}

@@ -153,6 +153,7 @@ export interface ProLinkDeckState {
   beat: number;
   beatInMeasure: number;
   faderPosition: number;
+  mixerShare: number;
   track: ProLinkTrackMetadata | null;
   loadedAt: number | null;
   onAirSince: number | null;

@@ -141,17 +141,17 @@ export const TopToolbar: React.FC = () => {
   };
 
   return (
-    <header className="h-12 shrink-0 bg-studio-panel border-b border-studio-border px-2.5 flex items-center justify-between gap-2 select-none overflow-visible">
+    <header className="h-9 lg:h-12 shrink-0 bg-studio-panel border-b border-studio-border px-1.5 lg:px-2.5 flex items-center justify-between gap-1 lg:gap-2 select-none overflow-visible">
       {/* Brand & Version */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
         <img
           src="./app-icon.png"
           alt="GUGUGAGAVJ"
-          className="w-7 h-7 rounded-lg object-cover shadow-neon-cyan border border-studio-border shrink-0"
+          className="w-6 h-6 lg:w-7 lg:h-7 rounded-lg object-cover shadow-neon-cyan border border-studio-border shrink-0"
         />
-        <div className="flex flex-col justify-center leading-tight">
+        <div className="hidden md:flex flex-col justify-center leading-tight">
           <div className="flex items-center gap-1.5 whitespace-nowrap">
-            <span className="font-bold tracking-wide text-xs sm:text-sm text-white whitespace-nowrap">
+            <span className="font-bold tracking-wide text-xs lg:text-sm text-white whitespace-nowrap">
               {t('app.title')}
             </span>
             <span className="hidden xl:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border text-neon-cyan whitespace-nowrap shrink-0">
@@ -169,26 +169,30 @@ export const TopToolbar: React.FC = () => {
         <button
           type="button"
           onClick={() => setViewMode('2-deck')}
-          className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+          className={`flex items-center gap-1 px-1.5 lg:px-2 py-0.5 lg:py-1 rounded text-[11px] lg:text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
             viewMode === '2-deck'
               ? 'bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/40 shadow-neon-cyan'
               : 'text-slate-400 hover:text-slate-200 border border-transparent'
           }`}
+          title={t('toolbar.view2Deck')}
         >
           <Columns2 className="w-3.5 h-3.5 shrink-0" />
-          <span>{t('toolbar.view2Deck')}</span>
+          <span className="hidden lg:inline">{t('toolbar.view2Deck')}</span>
+          <span className="lg:hidden font-mono font-bold">2D</span>
         </button>
         <button
           type="button"
           onClick={() => setViewMode('4-deck')}
-          className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+          className={`flex items-center gap-1 px-1.5 lg:px-2 py-0.5 lg:py-1 rounded text-[11px] lg:text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
             viewMode === '4-deck'
               ? 'bg-neon-magenta/20 text-neon-magenta border border-neon-magenta/40 shadow-neon-magenta'
               : 'text-slate-400 hover:text-slate-200 border border-transparent'
           }`}
+          title={t('toolbar.view4Deck')}
         >
           <Grid2x2 className="w-3.5 h-3.5 shrink-0" />
-          <span>{t('toolbar.view4Deck')}</span>
+          <span className="hidden lg:inline">{t('toolbar.view4Deck')}</span>
+          <span className="lg:hidden font-mono font-bold">4D</span>
         </button>
       </div>
 
@@ -202,7 +206,7 @@ export const TopToolbar: React.FC = () => {
               master.qualityPreset === 'performance' ? 'eco' : 'performance'
             )
           }
-          className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-mono border transition-colors whitespace-nowrap shrink-0 ${
+          className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-xs font-mono border transition-colors whitespace-nowrap shrink-0 ${
             master.qualityPreset === 'performance'
               ? 'bg-studio-surface border-neon-emerald/40 text-neon-emerald'
               : 'bg-studio-surface border-neon-amber/40 text-neon-amber'
@@ -214,7 +218,7 @@ export const TopToolbar: React.FC = () => {
           ) : (
             <Leaf className="w-3.5 h-3.5 shrink-0" />
           )}
-          <span>
+          <span className="hidden xl:inline">
             {master.qualityPreset === 'performance'
               ? t('toolbar.qualityPerformance')
               : t('toolbar.qualityEco')}
@@ -231,7 +235,7 @@ export const TopToolbar: React.FC = () => {
         <button
           type="button"
           onClick={() => void window.luminaAPI?.toggleShazamWindow()}
-          className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+          className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
             shazamOpen
               ? 'bg-neon-magenta/20 border-neon-magenta text-neon-magenta shadow-neon-magenta'
               : 'bg-studio-surface border-studio-border text-slate-200 hover:border-neon-magenta/50 hover:text-neon-magenta'
@@ -239,7 +243,7 @@ export const TopToolbar: React.FC = () => {
           title={t('shazam.windowTitle')}
         >
           <Disc3 className="w-3.5 h-3.5 shrink-0" />
-          <span>{t('shazam.toolbarBtn')}</span>
+          <span className="hidden lg:inline">{t('shazam.toolbarBtn')}</span>
         </button>
 
         {/* Web MIDI Hardware Controller + MIDI Learn */}
@@ -256,14 +260,19 @@ export const TopToolbar: React.FC = () => {
           <button
             type="button"
             onClick={handleToggleProjector}
-            className={`flex items-center gap-1 px-2 py-1 rounded-l text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded-l text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
               master.outputWindowOpen
                 ? 'bg-neon-emerald/20 border-neon-emerald text-neon-emerald shadow-neon-emerald'
                 : 'bg-studio-surface border-studio-border text-slate-200 hover:border-neon-cyan/50 hover:text-neon-cyan'
             }`}
+            title={
+              master.outputWindowOpen
+                ? t('toolbar.projectorOpen')
+                : t('toolbar.projectorClosed')
+            }
           >
             <MonitorUp className="w-3.5 h-3.5 shrink-0" />
-            <span>
+            <span className="hidden lg:inline">
               {master.outputWindowOpen
                 ? t('toolbar.projectorOpen')
                 : t('toolbar.projectorClosed')}
@@ -363,18 +372,22 @@ export const TopToolbar: React.FC = () => {
           <Globe className="w-3.5 h-3.5 text-slate-400 mx-1 shrink-0 hidden xl:block" />
           {LOCALES.map((loc) => {
             const active = i18n.language === loc.code;
+            const shortLabel =
+              loc.code === 'zh-CN' ? '中' : loc.code === 'ja-JP' ? '日' : 'EN';
             return (
               <button
                 key={loc.code}
                 type="button"
                 onClick={() => setAppLocale(loc.code)}
-                className={`px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-1 lg:px-1.5 py-0.5 rounded text-[10px] lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-studio-surface text-white border border-studio-border'
                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
                 }`}
+                title={loc.label}
               >
-                {loc.label}
+                <span className="hidden lg:inline">{loc.label}</span>
+                <span className="lg:hidden">{shortLabel}</span>
               </button>
             );
           })}

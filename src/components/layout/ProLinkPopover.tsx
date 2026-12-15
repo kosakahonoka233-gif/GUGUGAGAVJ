@@ -123,11 +123,12 @@ export const ProLinkPopover: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-mono font-bold border transition-all whitespace-nowrap shrink-0 ${badgeStyle}`}
+        className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-[10px] lg:text-[11px] font-mono font-bold border transition-all whitespace-nowrap shrink-0 ${badgeStyle}`}
         title={t('prolink.toolbarTooltip')}
       >
         <span className={`w-2 h-2 rounded-full shrink-0 ${dotStyle}`} />
-        <span>{badgeText}</span>
+        <span className="hidden md:inline">{badgeText}</span>
+        <span className="md:hidden">{isOn ? 'LINK' : 'LNK'}</span>
         {isLive && ts.liveBpm > 0 && (
           <span className="hidden xl:inline text-[10px] opacity-85">
             · {Math.round(ts.liveBpm)}
@@ -420,6 +421,17 @@ export const ProLinkPopover: React.FC = () => {
                                   MST
                                 </span>
                               )}
+                              {deck.mixerShare > 0 && (
+                                <span
+                                  className={`px-1 py-0.2 rounded border text-[8px] font-mono font-bold shrink-0 ${
+                                    ts.prolink.onAirDeviceId === deck.deviceId
+                                      ? 'bg-neon-emerald/20 border-neon-emerald/60 text-neon-emerald'
+                                      : 'bg-studio-surface border-studio-border text-slate-400'
+                                  }`}
+                                >
+                                  MIX {Math.round(deck.mixerShare * 100)}%
+                                </span>
+                              )}
                             </div>
 
                             <span className="text-[10px] font-mono text-slate-300 shrink-0">
@@ -451,17 +463,35 @@ export const ProLinkPopover: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* DJM Channel Fader Bar */}
+                      {/* DJM Channel Fader Bar (Interactive Slider in Simulator Mode to test Mixer Share >50% switching) */}
                       <div className="mt-1.5 flex items-center gap-2 text-[9px] font-mono text-slate-400">
                         <span>FADER</span>
-                        <div className="flex-1 h-1 rounded-full bg-studio-surface overflow-hidden">
-                          <div
-                            className={`h-full transition-all duration-100 ${
-                              deck.isOnAir ? 'bg-red-500' : 'bg-slate-500'
-                            }`}
-                            style={{ width: `${Math.round(deck.faderPosition * 100)}%` }}
+                        {ts.prolink.simulatorActive ? (
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            value={deck.faderPosition}
+                            onChange={(e) =>
+                              void trackSenseManager.sendSimulatorAction({
+                                type: 'setFader',
+                                deviceId: deck.deviceId,
+                                value: Number(e.target.value),
+                              })
+                            }
+                            className="flex-1 h-1.5 accent-red-500 cursor-pointer"
                           />
-                        </div>
+                        ) : (
+                          <div className="flex-1 h-1 rounded-full bg-studio-surface overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-100 ${
+                                deck.isOnAir ? 'bg-red-500' : 'bg-slate-500'
+                              }`}
+                              style={{ width: `${Math.round(deck.faderPosition * 100)}%` }}
+                            />
+                          </div>
+                        )}
                         <span className="w-7 text-right">
                           {Math.round(deck.faderPosition * 100)}%
                         </span>

@@ -35,6 +35,7 @@ import type { BlendMode, DeckId } from '../../types/vj';
 interface DeckPanelProps {
   deckId: DeckId;
   hidden?: boolean;
+  layoutOrientation?: 'horizontal' | 'vertical';
 }
 
 const ACCENT_STYLES = {
@@ -83,7 +84,12 @@ function formatTimecode(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
 }
 
-export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) => {
+export const DeckPanel: React.FC<DeckPanelProps> = ({
+  deckId,
+  hidden = false,
+  layoutOrientation = 'vertical',
+}) => {
+  const isHorizontal = layoutOrientation === 'horizontal';
   const { t } = useTranslation();
   const deck = useVJStore((s) => s.decks[deckId]);
   const blackout = useVJStore((s) => s.master.blackout);
@@ -1009,19 +1015,19 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
       } flex-col bg-studio-panel border border-studio-border rounded-lg overflow-hidden min-h-0`}
     >
       {/* Deck Header */}
-      <div className="h-8 px-2.5 bg-studio-surface border-b border-studio-border flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="h-6 lg:h-7 px-1.5 lg:px-2.5 bg-studio-surface border-b border-studio-border flex items-center justify-between gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <span
-            className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border whitespace-nowrap shrink-0 ${accent.badge}`}
+            className={`px-1 lg:px-1.5 py-0.2 lg:py-0.5 rounded text-[10px] lg:text-[11px] font-mono font-bold border whitespace-nowrap shrink-0 ${accent.badge}`}
           >
             {t('deck.title', { id: deckId })}
           </span>
-          <span className="text-xs text-slate-300 truncate font-mono min-w-0">
+          <span className="text-[10px] lg:text-xs text-slate-300 truncate font-mono min-w-0">
             {deck.sourceLabel || '—'}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {deck.sourceUrl.startsWith('capture://') && !isOffscreen && (
             <button
               type="button"
@@ -1029,7 +1035,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
               className="p-0.5 rounded hover:bg-studio-hover text-slate-400 hover:text-neon-cyan transition-colors"
               title="Show Capture Window"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3 h-3" />
             </button>
           )}
           {deck.sourceUrl && (
@@ -1039,11 +1045,11 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
               className="p-0.5 rounded hover:bg-studio-hover text-slate-400 hover:text-red-400 transition-colors"
               title="Eject / Free VRAM"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
             </button>
           )}
           <span
-            className={`w-2 h-2 rounded-full ${
+            className={`w-2 h-2 rounded-full shrink-0 ${
               isIdleThrottled
                 ? 'bg-slate-600'
                 : deck.isPlaying && deck.opacity > 0
@@ -1051,7 +1057,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
                 : 'bg-slate-500'
             }`}
           />
-          <span className="text-[10px] font-mono uppercase text-slate-400 whitespace-nowrap shrink-0">
+          <span className="hidden sm:inline text-[9px] lg:text-[10px] font-mono uppercase text-slate-400 whitespace-nowrap shrink-0">
             {isIdleThrottled
               ? t('deck.idleThrottled')
               : deck.isPlaying && deck.opacity > 0
@@ -1061,6 +1067,13 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
         </div>
       </div>
 
+      {/* Deck Body: Horizontal (2-Deck: crisp 16:9 video left + controls right, zero wasted sidebars)
+          or Vertical (4-Deck: compact monitor top + guaranteed-visible controls/CUE bottom) */}
+      <div
+        className={`flex-1 min-h-0 flex ${
+          isHorizontal ? 'flex-row' : 'flex-col'
+        }`}
+      >
       {/* Video Monitor / Drop Zone */}
       <div
         onDragOver={(e) => {
@@ -1069,7 +1082,11 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`relative flex-1 min-h-[120px] bg-black flex items-center justify-center overflow-hidden border-b border-studio-border transition-colors ${
+        className={`relative bg-black flex items-center justify-center overflow-hidden transition-colors ${
+          isHorizontal
+            ? 'h-full aspect-video max-w-[48%] lg:max-w-[58%] xl:max-w-[62%] shrink-0 border-r border-studio-border'
+            : 'flex-1 min-h-[44px] border-b border-studio-border'
+        } ${
           isDragging ? `ring-2 ring-inset ${accent.ring} bg-studio-surface/60` : ''
         }`}
       >
@@ -1454,10 +1471,18 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
         </div>
       </div>
 
+      {/* Controls Column / Strip */}
+      <div
+        className={
+          isHorizontal
+            ? 'flex-1 min-w-0 min-h-0 flex flex-col justify-between bg-studio-panel overflow-y-auto'
+            : 'shrink-0 flex flex-col bg-studio-panel overflow-y-auto max-h-[72%]'
+        }
+      >
       {/* Source Input Bar (Local + URL) */}
       <form
         onSubmit={handleLoadUrl}
-        className="px-2 py-1.5 bg-studio-bg/60 border-b border-studio-border flex items-center gap-1.5 shrink-0"
+        className="px-1.5 lg:px-2 py-1 bg-studio-bg/60 border-b border-studio-border flex items-center gap-1 shrink-0"
       >
         <input
           ref={fileInputRef}
@@ -1469,46 +1494,55 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
         <button
           type="button"
           onClick={() => void handleOpenLocalClick()}
-          className="flex items-center gap-1 px-2 py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[11px] text-slate-200 whitespace-nowrap shrink-0"
+          className="flex items-center gap-1 px-1.5 py-0.5 lg:py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[10px] lg:text-[11px] text-slate-200 whitespace-nowrap shrink-0"
+          title={t('deck.openFile')}
         >
           <FolderOpen className="w-3 h-3 text-neon-cyan shrink-0" />
-          <span>{t('deck.openFile')}</span>
+          <span className={isHorizontal ? 'hidden lg:inline' : 'hidden 2xl:inline'}>
+            {t('deck.openFile')}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowCaptureModal(true)}
-          className="flex items-center gap-1 px-2 py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[11px] text-neon-magenta whitespace-nowrap shrink-0"
+          className="flex items-center gap-1 px-1.5 py-0.5 lg:py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[10px] lg:text-[11px] text-neon-magenta whitespace-nowrap shrink-0"
           title={t('capture.button')}
         >
           <ScreenShare className="w-3 h-3 shrink-0" />
-          <span>{t('capture.button')}</span>
+          <span className={isHorizontal ? 'hidden xl:inline' : 'hidden 2xl:inline'}>
+            {t('capture.button')}
+          </span>
         </button>
 
         <div className="relative flex-1 min-w-0">
-          <Link2 className="w-3 h-3 text-slate-500 absolute left-2 top-1/2 -translate-y-1/2" />
+          <Link2 className="w-3 h-3 text-slate-500 absolute left-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
             placeholder={t('deck.urlPlaceholder')}
-            className="w-full pl-6 pr-2 py-1 rounded bg-studio-bg border border-studio-border text-[11px] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-neon-cyan/60"
+            className="w-full pl-5 pr-1.5 py-0.5 lg:py-1 rounded bg-studio-bg border border-studio-border text-[10px] lg:text-[11px] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-neon-cyan/60"
           />
         </div>
 
         <button
           type="submit"
-          className="px-2 py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[11px] font-medium text-neon-cyan whitespace-nowrap shrink-0"
+          className="px-1.5 lg:px-2 py-0.5 lg:py-1 rounded bg-studio-surface hover:bg-studio-hover border border-studio-border text-[10px] lg:text-[11px] font-medium text-neon-cyan whitespace-nowrap shrink-0"
         >
           {t('deck.loadUrl')}
         </button>
       </form>
 
       {/* Transport & Scrubbing Timeline */}
-      <div className="px-2.5 py-2 space-y-2 bg-studio-panel shrink-0">
+      <div
+        className={`px-1.5 lg:px-2.5 py-1 lg:py-1.5 space-y-1 lg:space-y-1.5 bg-studio-panel ${
+          isHorizontal ? 'flex-1 flex flex-col justify-center' : 'shrink-0'
+        }`}
+      >
         {/* Scrubbing Bar */}
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono text-slate-400 w-12 shrink-0">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[9px] lg:text-[10px] font-mono text-slate-400 w-10 lg:w-12 shrink-0">
             {formatTimecode(deck.currentTime)}
           </span>
           <input
@@ -1536,21 +1570,21 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
             }}
             onChange={handleScrub}
             disabled={!deck.duration}
-            className="vj-fader flex-1 disabled:opacity-40"
+            className="vj-fader flex-1 min-w-0 disabled:opacity-40"
           />
-          <span className="text-[10px] font-mono text-slate-500 w-12 text-right shrink-0">
+          <span className="text-[9px] lg:text-[10px] font-mono text-slate-500 w-10 lg:w-12 text-right shrink-0">
             {formatTimecode(deck.duration)}
           </span>
         </div>
 
         {/* Transport Controls Row */}
-        <div className="flex items-center justify-between gap-1.5 flex-wrap">
-          <div className="flex items-center gap-1">
+        <div className="flex items-center justify-between gap-1 flex-nowrap min-w-0">
+          <div className="flex items-center gap-0.5 lg:gap-1 shrink-0">
             <MidiLearnable target={`deck.${deckId}.play`} preferredMode="toggle">
               <button
                 type="button"
                 onClick={() => toggleDeckPlay(deckId)}
-                className={`p-1.5 rounded border transition-colors ${
+                className={`p-1 lg:p-1.5 rounded border transition-colors ${
                   deck.isPlaying
                     ? 'bg-neon-emerald/20 border-neon-emerald/50 text-neon-emerald'
                     : 'bg-studio-surface border-studio-border text-slate-200 hover:bg-studio-hover'
@@ -1558,9 +1592,9 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
                 title={deck.isPlaying ? t('deck.pause') : t('deck.play')}
               >
                 {deck.isPlaying ? (
-                  <Pause className="w-3.5 h-3.5" />
+                  <Pause className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
                 ) : (
-                  <Play className="w-3.5 h-3.5" />
+                  <Play className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
                 )}
               </button>
             </MidiLearnable>
@@ -1569,40 +1603,47 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
               <button
                 type="button"
                 onClick={() => toggleDeckLoop(deckId)}
-                className={`p-1.5 rounded border transition-colors ${
+                className={`p-1 lg:p-1.5 rounded border transition-colors ${
                   deck.isLooping
                     ? 'bg-neon-cyan/20 border-neon-cyan/50 text-neon-cyan'
                     : 'bg-studio-surface border-studio-border text-slate-400 hover:text-slate-200'
                 }`}
                 title={t('deck.loop')}
               >
-                <Repeat className="w-3.5 h-3.5" />
+                <Repeat className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
               </button>
             </MidiLearnable>
 
-            {/* Playback Rate */}
-            <select
-              value={deck.playbackRate}
-              onChange={(e) => setDeckPlaybackRate(deckId, Number(e.target.value))}
-              className="h-7 px-1.5 rounded bg-studio-surface border border-studio-border text-[11px] font-mono text-slate-200 focus:outline-none focus:border-neon-cyan/60"
-              title={t('deck.speed')}
+            {/* Playback Rate (MIDI-Learnable via knob/fader CC or pad/button Note!) */}
+            <MidiLearnable
+              target={`deck.${deckId}.playbackRate`}
+              className="shrink-0"
             >
-              {PLAYBACK_RATES.map((rate) => (
-                <option key={rate} value={rate}>
-                  {rate.toFixed(2).replace(/\.00$/, '.0')}x
-                </option>
-              ))}
-            </select>
+              <select
+                value={deck.playbackRate}
+                onChange={(e) => setDeckPlaybackRate(deckId, Number(e.target.value))}
+                className="h-6 lg:h-7 px-1 lg:px-1.5 rounded bg-studio-surface border border-studio-border text-[10px] lg:text-[11px] font-mono text-slate-200 focus:outline-none focus:border-neon-cyan/60"
+                title={t('deck.speed')}
+              >
+                {PLAYBACK_RATES.map((rate) => (
+                  <option key={rate} value={rate}>
+                    {rate.toFixed(2).replace(/\.00$/, '.0')}x
+                  </option>
+                ))}
+              </select>
+            </MidiLearnable>
           </div>
 
-          {/* Blend Mode */}
-          <div className="flex items-center gap-1.5">
+          {/* Blend Mode + Crop + FX */}
+          <div className="flex items-center gap-0.5 lg:gap-1 min-w-0">
             <select
               value={deck.blendMode}
               onChange={(e) =>
                 setDeckBlendMode(deckId, e.target.value as BlendMode)
               }
-              className="h-7 px-1.5 rounded bg-studio-surface border border-studio-border text-[11px] text-slate-200 focus:outline-none focus:border-neon-cyan/60"
+              className={`${
+                isHorizontal ? 'block max-w-[76px] lg:max-w-[110px]' : 'hidden md:block max-w-[76px] lg:max-w-[100px]'
+              } h-6 lg:h-7 px-1 lg:px-1.5 rounded bg-studio-surface border border-studio-border text-[10px] lg:text-[11px] text-slate-200 focus:outline-none focus:border-neon-cyan/60 min-w-0`}
               title={t('deck.blendMode')}
             >
               {BLEND_MODES.map((mode) => (
@@ -1615,7 +1656,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
             <button
               type="button"
               onClick={() => setShowGeometry((v) => !v)}
-              className={`h-7 px-2 rounded border text-[11px] flex items-center gap-1 transition-colors ${
+              className={`h-6 lg:h-7 px-1.5 lg:px-2 rounded border text-[10px] lg:text-[11px] flex items-center gap-1 transition-colors shrink-0 ${
                 showGeometry
                   ? 'bg-neon-cyan/20 border-neon-cyan/60 text-neon-cyan'
                   : 'bg-studio-surface border-studio-border text-slate-300 hover:border-neon-cyan/50 hover:text-neon-cyan'
@@ -1628,7 +1669,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
             <button
               type="button"
               onClick={() => setShowFxEq((v) => !v)}
-              className={`h-7 px-2 rounded border text-[11px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-6 lg:h-7 px-1.5 lg:px-2 rounded border text-[10px] lg:text-[11px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
                 showFxEq
                   ? 'bg-neon-violet/20 border-neon-violet text-neon-violet'
                   : 'bg-studio-surface border-studio-border text-slate-300 hover:border-neon-violet/50 hover:text-neon-violet'
@@ -1636,22 +1677,32 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
               title={t('deck.fx')}
             >
               <Sparkles className="w-3 h-3 shrink-0" />
-              <span>{t('deck.fx')}</span>
+              <span className={isHorizontal ? 'hidden md:inline' : 'hidden xl:inline'}>
+                {t('deck.fx')}
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Opacity & Audio Cue Row */}
-        <div className="grid grid-cols-12 items-center gap-2 pt-1 border-t border-studio-border/60">
+        {/* Opacity & Audio Cue Row (Responsive Flex: CUE button is ALWAYS visible & clickable even in 4-Deck at 640x400!) */}
+        <div className="flex items-center gap-1 lg:gap-2 pt-1 border-t border-studio-border/60 min-w-0">
           {/* Opacity Fader */}
           <MidiLearnable
             target={`deck.${deckId}.opacity`}
             preferredMode="absolute"
-            className="col-span-6"
+            className="flex-1 min-w-[44px]"
           >
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-slate-400 shrink-0">
-                {t('deck.opacity')}
+            <div className="flex items-center gap-1 min-w-0">
+              <span
+                className="text-[9px] lg:text-[10px] text-slate-400 shrink-0"
+                title={t('deck.opacity')}
+              >
+                <span className={isHorizontal ? 'hidden lg:inline' : 'hidden 2xl:inline'}>
+                  {t('deck.opacity')}
+                </span>
+                <span className={isHorizontal ? 'lg:hidden font-mono' : '2xl:hidden font-mono'}>
+                  α
+                </span>
               </span>
               <input
                 type="range"
@@ -1660,18 +1711,18 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
                 step={0.01}
                 value={deck.opacity}
                 onChange={(e) => setDeckOpacity(deckId, Number(e.target.value))}
-                className="vj-fader flex-1"
+                className="vj-fader flex-1 min-w-0"
               />
             </div>
           </MidiLearnable>
 
-          {/* Audio Gain + Mute + CUE */}
-          <div className="col-span-6 flex items-center gap-1.5 justify-end">
+          {/* Audio Mute + Gain + CUE */}
+          <div className="flex items-center gap-1 shrink-0">
             <MidiLearnable target={`deck.${deckId}.mute`} preferredMode="toggle">
               <button
                 type="button"
                 onClick={() => toggleDeckMute(deckId)}
-                className={`p-1 rounded border ${
+                className={`p-1 rounded border shrink-0 ${
                   deck.audio.muted
                     ? 'bg-red-500/20 border-red-500/50 text-red-400'
                     : 'bg-studio-surface border-studio-border text-slate-300'
@@ -1686,7 +1737,11 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
               </button>
             </MidiLearnable>
 
-            <MidiLearnable target={`deck.${deckId}.gain`} preferredMode="absolute">
+            <MidiLearnable
+              target={`deck.${deckId}.gain`}
+              preferredMode="absolute"
+              className="w-8 sm:w-10 lg:w-14 shrink-0"
+            >
               <input
                 type="range"
                 min={0}
@@ -1694,12 +1749,16 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
                 step={0.01}
                 value={deck.audio.gain}
                 onChange={(e) => setDeckGain(deckId, Number(e.target.value))}
-                className="vj-fader w-14"
+                className="vj-fader w-full"
                 title={t('deck.volume')}
               />
             </MidiLearnable>
 
-            <MidiLearnable target={`deck.${deckId}.cue`} preferredMode="toggle">
+            <MidiLearnable
+              target={`deck.${deckId}.cue`}
+              preferredMode="toggle"
+              className="shrink-0"
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1709,14 +1768,14 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
                   void audioEngine.resume();
                   toggleDeckCue(deckId);
                 }}
-                className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono font-bold border transition-all ${
+                className={`flex items-center gap-0.5 lg:gap-1 px-1.5 lg:px-2 py-0.5 lg:py-1 rounded text-[9px] lg:text-[10px] font-mono font-bold border transition-all whitespace-nowrap shrink-0 ${
                   deck.audio.cueEnabled
                     ? 'bg-neon-amber/20 border-neon-amber text-neon-amber shadow-neon-amber'
                     : 'bg-studio-surface border-studio-border text-slate-400 hover:text-slate-200'
                 }`}
                 title={t('deck.cue')}
               >
-                <Headphones className="w-3 h-3" />
+                <Headphones className="w-3 h-3 shrink-0" />
                 <span>CUE</span>
               </button>
             </MidiLearnable>
@@ -1979,6 +2038,8 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({ deckId, hidden = false }) 
             </div>
           </div>
         )}
+      </div>
+      </div>
       </div>
 
       {showCaptureModal && (

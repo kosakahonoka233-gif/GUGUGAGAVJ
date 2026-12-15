@@ -22,6 +22,7 @@ export interface NowPlayingTrackInfo {
   bpm: number;
   deviceId: number | null;
   deckId?: DeckId | null;
+  mixerShare?: number;
   source: 'prolink' | 'deck' | 'shazam';
   updatedAt: number;
 }
@@ -102,7 +103,7 @@ export type ProLinkSyncMessage =
     };
 
 const PREFS_STORAGE_KEY = 'gugugaga-prolink-prefs-v1';
-const NOW_PLAYING_ON_AIR_DEBOUNCE_MS = 3000;
+const NOW_PLAYING_ON_AIR_DEBOUNCE_MS = 600;
 const CDJ_TO_VJ_DECK: Record<number, DeckId> = {
   1: 'A',
   2: 'B',
@@ -726,7 +727,10 @@ class TrackSenseManager {
         ? snapshot.decks[snapshot.onAirDeviceId] ?? null
         : null;
     const hasProLinkOnAir = Boolean(
-      isLinkLive && onAirDeck && onAirDeck.isOnAir && onAirDeck.isPlaying
+      isLinkLive &&
+        onAirDeck &&
+        onAirDeck.isPlaying &&
+        (onAirDeck.isOnAir || onAirDeck.mixerShare > 0)
     );
 
     // Next Track Cue Preview (instant, before fader up)
@@ -790,7 +794,7 @@ class TrackSenseManager {
       }
     }
 
-    // Manage 3-second On-Air debounce for Now Playing overlay
+    // Manage DJ Mixer-share-driven Now Playing switch (instant once dominant >50% & playing >= 600ms)
     let pendingOnAirTitle: string | null = null;
     if (hasProLinkOnAir && onAirDeck?.track) {
       const trackKey = `${onAirDeck.deviceId}:${onAirDeck.track.trackId}:${onAirDeck.track.title}:${onAirDeck.track.artist}`;
@@ -803,31 +807,52 @@ class TrackSenseManager {
 
       if (alreadyDisplayed) {
         this.clearOnAirTimer();
-        // Refresh BPM / artwork if updated
+        // Refresh BPM / artwork / mixer share if updated
         if (
           nowPlaying &&
           (Math.abs(nowPlaying.bpm - (onAirDeck.effectiveBpm || onAirDeck.track.originalBpm)) >= 0.2 ||
+            Math.abs((nowPlaying.mixerShare ?? 1) - (onAirDeck.mixerShare ?? 1)) >= 0.02 ||
             (!nowPlaying.artworkDataUrl && onAirDeck.track.artworkDataUrl))
         ) {
           nowPlaying = {
             ...nowPlaying,
             bpm: onAirDeck.effectiveBpm || onAirDeck.track.originalBpm,
+            mixerShare: onAirDeck.mixerShare,
             artworkDataUrl: onAirDeck.track.artworkDataUrl ?? nowPlaying.artworkDataUrl,
           };
         }
       } else {
-        pendingOnAirTitle = onAirDeck.track.title;
-        if (this.pendingOnAirKey !== trackKey) {
-          this.clearOnAirTimer();
-          this.pendingOnAirKey = trackKey;
-          const elapsed =
-            onAirDeck.onAirSince !== null ? Date.now() - onAirDeck.onAirSince : 0;
-          const waitMs = Math.max(0, NOW_PLAYING_ON_AIR_DEBOUNCE_MS - elapsed);
+        const elapsed =
+          onAirDeck.onAirSince !== null ? Date.now() - onAirDeck.onAirSince : NOW_PLAYING_ON_AIR_DEBOUNCE_MS;
+        const isFirstProLinkLock = nowPlaying?.source !== 'prolink';
+        const waitMs =
+          isFirstProLinkLock || elapsed >= NOW_PLAYING_ON_AIR_DEBOUNCE_MS
+            ? 0
+            : Math.max(0, NOW_PLAYING_ON_AIR_DEBOUNCE_MS - elapsed);
 
-          this.onAirTimer = window.setTimeout(() => {
-            this.onAirTimer = null;
-            this.commitOnAirNowPlaying(trackKey);
-          }, waitMs);
+        if (waitMs <= 0) {
+          this.clearOnAirTimer();
+          nowPlaying = {
+            title: onAirDeck.track.title,
+            artist: onAirDeck.track.artist,
+            album: onAirDeck.track.album,
+            artworkDataUrl: onAirDeck.track.artworkDataUrl,
+            bpm: onAirDeck.effectiveBpm || onAirDeck.track.originalBpm,
+            deviceId: onAirDeck.deviceId,
+            mixerShare: onAirDeck.mixerShare,
+            source: 'prolink',
+            updatedAt: Date.now(),
+          };
+        } else {
+          pendingOnAirTitle = onAirDeck.track.title;
+          if (this.pendingOnAirKey !== trackKey) {
+            this.clearOnAirTimer();
+            this.pendingOnAirKey = trackKey;
+            this.onAirTimer = window.setTimeout(() => {
+              this.onAirTimer = null;
+              this.commitOnAirNowPlaying(trackKey);
+            }, waitMs);
+          }
         }
       }
     } else {
@@ -881,7 +906,7 @@ class TrackSenseManager {
     const onAirId = snap.onAirDeviceId;
     if (onAirId === null) return;
     const deck = snap.decks[onAirId];
-    if (!deck || !deck.isOnAir || !deck.isPlaying || !deck.track) return;
+    if (!deck || !deck.isPlaying || (!deck.isOnAir && deck.mixerShare <= 0) || !deck.track) return;
 
     const currentKey = `${deck.deviceId}:${deck.track.trackId}:${deck.track.title}:${deck.track.artist}`;
     if (currentKey !== expectedKey) return;
@@ -893,6 +918,7 @@ class TrackSenseManager {
       artworkDataUrl: deck.track.artworkDataUrl,
       bpm: deck.effectiveBpm || deck.track.originalBpm,
       deviceId: deck.deviceId,
+      mixerShare: deck.mixerShare,
       source: 'prolink',
       updatedAt: Date.now(),
     };

@@ -68,7 +68,7 @@ export const MidiPopover: React.FC = () => {
       <button
         type="button"
         onClick={() => midiManager.toggleLearnMode()}
-        className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
+        className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-[11px] lg:text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
           snap.learnMode
             ? 'bg-neon-amber/25 border-neon-amber text-neon-amber animate-pulse'
             : 'bg-studio-surface border-studio-border text-slate-300 hover:border-neon-amber/50 hover:text-neon-amber'
@@ -76,14 +76,14 @@ export const MidiPopover: React.FC = () => {
         title={t('midi.learnHint')}
       >
         <Sparkles className="w-3.5 h-3.5 shrink-0" />
-        <span>{t('midi.learnBtn')}</span>
+        <span className="hidden xl:inline">{t('midi.learnBtn')}</span>
       </button>
 
       {/* MIDI Hardware Status & Presets Popover Button */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+        className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-[11px] lg:text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
           open || deviceCount > 0
             ? 'bg-neon-violet/20 border-neon-violet text-neon-violet'
             : 'bg-studio-surface border-studio-border text-slate-300 hover:bg-studio-hover'
@@ -91,13 +91,13 @@ export const MidiPopover: React.FC = () => {
         title={t('midi.panelTitle')}
       >
         <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-        <span className="font-mono">
+        <span className="hidden lg:inline font-mono">
           MIDI{deviceCount > 0 ? ` · ${deviceCount}` : ''}
         </span>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-96 bg-studio-panel border border-studio-border rounded-xl shadow-2xl p-3.5 space-y-3 text-slate-200">
+        <div className="absolute right-0 top-10 z-50 w-96 max-w-[92vw] max-h-[82vh] overflow-y-auto bg-studio-panel border border-studio-border rounded-xl shadow-2xl p-3.5 space-y-3 text-slate-200">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-studio-border/70 pb-2">
             <div className="flex items-center gap-2">
