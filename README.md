@@ -3,6 +3,20 @@
   <h1>ググガガVJ / GUGUGAGAVJ</h1>
   <p><strong>アニクラ・クラブ現場向けの軽量 GPU リアルタイム VJ ソフト ｜ 轻量级高性能实时 VJ 混音演出台</strong></p>
   <p>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest">
+      <img src="https://img.shields.io/github/v/release/kosakahonoka233-gif/GUGUGAGAVJ?style=flat-square&color=0284c7&label=Release" alt="Latest Release" />
+    </a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases">
+      <img src="https://img.shields.io/github/downloads/kosakahonoka233-gif/GUGUGAGAVJ/total?style=flat-square&color=10b981&label=Total%20Downloads" alt="Total Downloads" />
+    </a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest">
+      <img src="https://img.shields.io/github/downloads/kosakahonoka233-gif/GUGUGAGAVJ/latest/total?style=flat-square&color=ec4899&label=Latest%20Downloads" alt="Latest Downloads" />
+    </a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/stargazers">
+      <img src="https://img.shields.io/github/stars/kosakahonoka233-gif/GUGUGAGAVJ?style=flat-square&color=f59e0b&label=Stars" alt="GitHub Stars" />
+    </a>
+  </p>
+  <p>
     <a href="#日本語"><strong>日本語</strong></a> ·
     <a href="#中文说明"><strong>简体中文</strong></a> ·
     <a href="#更新履歴--版本更新日志"><strong>更新履歴 / Changelog</strong></a> ·
