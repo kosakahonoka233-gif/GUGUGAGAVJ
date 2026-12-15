@@ -12,6 +12,7 @@ import {
   Moon,
   ChevronDown,
   Disc3,
+  FolderSearch,
   Info,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -91,7 +92,9 @@ interface TopToolbarProps {
   onOpenNotice?: () => void;
 }
 
-export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenNotice }) => {
+export const TopToolbar: React.FC<TopToolbarProps> = ({
+  onOpenNotice,
+}) => {
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useTheme();
   const viewMode = useVJStore((s) => s.viewMode);
@@ -109,6 +112,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenNotice }) => {
 
   const [showOutputMenu, setShowOutputMenu] = useState(false);
   const [shazamOpen, setShazamOpen] = useState(false);
+  const [clipMatchOpen, setClipMatchOpen] = useState(false);
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
   const [selectedDisplayId, setSelectedDisplayId] = useState<number | undefined>(
     undefined
@@ -121,9 +125,13 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenNotice }) => {
     const unsubShazam = window.luminaAPI?.onShazamWindowStatus((isOpen) => {
       setShazamOpen(isOpen);
     });
+    const unsubClipMatch = window.luminaAPI?.onClipMatchWindowStatus((isOpen) => {
+      setClipMatchOpen(isOpen);
+    });
     return () => {
       unsubscribe?.();
       unsubShazam?.();
+      unsubClipMatch?.();
     };
   }, [setOutputWindowOpen]);
 
@@ -159,7 +167,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenNotice }) => {
             <span className="font-bold tracking-wide text-xs lg:text-sm text-white whitespace-nowrap">
               {t('app.title')}
             </span>
-            <span className="hidden xl:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border text-neon-cyan whitespace-nowrap shrink-0">
+            <span className="hidden 2xl:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border text-neon-cyan whitespace-nowrap shrink-0">
               {t('app.phaseBadge')}
             </span>
           </div>
@@ -247,6 +255,28 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenNotice }) => {
         >
           <Disc3 className="w-3.5 h-3.5 shrink-0" />
           <span>{t('shazam.toolbarBtn')}</span>
+        </button>
+
+        {/* Local Clip Matcher Detached Window Toggle (Default OFF, Zero-Overhead when Closed) */}
+        <button
+          type="button"
+          onClick={() => void window.luminaAPI?.toggleClipMatchWindow()}
+          className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-[11px] lg:text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+            clipMatchOpen
+              ? 'bg-neon-emerald/20 border-neon-emerald text-neon-emerald shadow-neon-emerald'
+              : 'bg-studio-surface border-studio-border text-slate-300 hover:border-neon-emerald/50 hover:text-neon-emerald'
+          }`}
+          title={t('clipMatcher.toolbarTooltip')}
+        >
+          <FolderSearch className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden 2xl:inline">
+            {clipMatchOpen
+              ? t('clipMatcher.toolbarOn')
+              : t('clipMatcher.toolbarOff')}
+          </span>
+          <span className="2xl:hidden">
+            {clipMatchOpen ? 'Clip ON' : 'Clip'}
+          </span>
         </button>
 
         {/* Web MIDI Hardware Controller + MIDI Learn */}
@@ -384,7 +414,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenNotice }) => {
 
         {/* Trilingual Switcher */}
         <div className="flex items-center bg-studio-bg p-0.5 rounded border border-studio-border shrink-0">
-          <Globe className="w-3.5 h-3.5 text-slate-400 mx-1 shrink-0 hidden xl:block" />
+          <Globe className="w-3.5 h-3.5 text-slate-400 mx-1 shrink-0 hidden 2xl:block" />
           {LOCALES.map((loc) => {
             const active = i18n.language === loc.code;
             const shortLabel =
@@ -394,15 +424,15 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenNotice }) => {
                 key={loc.code}
                 type="button"
                 onClick={() => setAppLocale(loc.code)}
-                className={`px-1 lg:px-1.5 py-0.5 rounded text-[10px] lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-1 2xl:px-1.5 py-0.5 rounded text-[10px] lg:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-studio-surface text-white border border-studio-border'
                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
                 }`}
                 title={loc.label}
               >
-                <span className="hidden lg:inline">{loc.label}</span>
-                <span className="lg:hidden">{shortLabel}</span>
+                <span className="hidden 2xl:inline">{loc.label}</span>
+                <span className="2xl:hidden">{shortLabel}</span>
               </button>
             );
           })}

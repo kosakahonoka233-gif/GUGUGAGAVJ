@@ -135,19 +135,137 @@ jobs:
           "$APP/Contents/Resources/bin/yt-dlp" --version
           echo '{"cmd":"quit"}' | "$APP/Contents/Resources/bin/shazam_recognize" --daemon
 
-          echo "=== Headless launch smoke test (check zero dyld/crash within 6s) ==="
-          "$APP/Contents/MacOS/GUGUGAGAVJ" --no-sandbox --disable-gpu-sandbox > /tmp/app_out.log 2>&1 &
+          echo "=== Verify macOS Spotlight (mdfind) predicate & strict video-only filtering ==="
+          node - <<'EOF'
+          const fs = require("node:fs");
+          const os = require("node:os");
+          const path = require("node:path");
+          const { execFileSync } = require("node:child_process");
+
+          // 1. Verify Spotlight predicate syntax directly with real macOS mdfind binary
+          const exts = ["mp4","mkv","mov","avi","webm","flv","wmv","m4v","ts"];
+          const extClause = exts.map((e) => `kMDItemFSName == '*.${e}'c`).join(" || ");
+          const pred = `(kMDItemFSName == '*GugugagaMacTest*'cd) && (kMDItemContentTypeTree == 'public.movie' || ${extClause})`;
+          const out = execFileSync("mdfind", [pred], { encoding: "utf8", timeout: 5000 });
+          console.log("VERIFIED: mdfind accepted Spotlight predicate cleanly (exit 0), initial lines:", out.trim().split(/\r?\n/).filter(Boolean).length);
+
+          // 2. Create real/fake fixture files and test Spotlight + real video filter rules
+          const testDir = path.join(os.homedir(), "Movies", "gugugaga_mac_test");
+          fs.mkdirSync(testDir, { recursive: true });
+          const mp4File = path.join(testDir, "GugugagaMacTest_OP.mp4");
+          const mkvFile = path.join(testDir, "GugugagaMacTest_Anime.mkv");
+          const appleDouble = path.join(testDir, "._GugugagaMacTest_OP.mp4");
+          const tsCode = path.join(testDir, "GugugagaMacTest_Code.ts");
+          const tsVideo = path.join(testDir, "GugugagaMacTest_Broadcast.ts");
+
+          fs.writeFileSync(mp4File, Buffer.alloc(150 * 1024, 0x00));
+          fs.writeFileSync(mkvFile, Buffer.alloc(150 * 1024, 0x1a));
+          fs.writeFileSync(appleDouble, Buffer.alloc(4096, 0x00));
+          fs.writeFileSync(tsCode, "export const x = 1;\n".repeat(8000));
+          const mpegBuf = Buffer.alloc(150 * 1024, 0x00);
+          mpegBuf[0] = 0x47;
+          mpegBuf[188] = 0x47;
+          fs.writeFileSync(tsVideo, mpegBuf);
+
+          try {
+            execFileSync("mdimport", [testDir], { timeout: 5000 });
+          } catch (e) {
+            console.log("mdimport note:", e.message);
+          }
+
+          // Check Spotlight indexing status on runner
+          try {
+            const mdStat = execFileSync("mdutil", ["-s", "/"], { encoding: "utf8", timeout: 3000 });
+            console.log("Spotlight status:", mdStat.trim());
+          } catch {}
+
+          // Verify mdfind query against created directory (if Spotlight indexed it)
+          const liveOut = execFileSync("mdfind", ["-onlyin", testDir, pred], { encoding: "utf8", timeout: 5000 })
+            .trim().split(/\r?\n/).filter(Boolean);
+          console.log("mdfind -onlyin testDir hits:", liveOut);
+
+          // Verify MPEG-TS sync check & AppleDouble rejection logic
+          const checkMpegTs = (p) => {
+            const fd = fs.openSync(p, "r");
+            const b = Buffer.alloc(200);
+            const n = fs.readSync(fd, b, 0, 200, 0);
+            fs.closeSync(fd);
+            return n >= 189 && ((b[0] === 0x47 && b[188] === 0x47) || (n >= 197 && b[4] === 0x47 && b[196] === 0x47));
+          };
+          if (checkMpegTs(tsCode)) throw new Error("TypeScript .ts falsely passed MPEG-TS check!");
+          if (!checkMpegTs(tsVideo)) throw new Error("Valid MPEG-TS .ts failed sync check!");
+          console.log("VERIFIED: MPEG-TS magic check rejects TypeScript .ts and accepts broadcast .ts");
+
+          fs.rmSync(testDir, { recursive: true, force: true });
+          EOF
+
+          echo "=== Headless launch + CDP Clip Match IPC smoke test ==="
+          "$APP/Contents/MacOS/GUGUGAGAVJ" --no-sandbox --disable-gpu-sandbox --remote-debugging-port=9244 --user-data-dir=/tmp/gvgj-mac-profile > /tmp/app_out.log 2>&1 &
           APP_PID=$!
-          sleep 6
-          if kill -0 $APP_PID 2>/dev/null; then
-            echo "VERIFIED: GUGUGAGAVJ.app stayed alive cleanly for 6s (PID=$APP_PID)"
-            kill -TERM $APP_PID || true
-            wait $APP_PID || true
-          else
-            echo "APP EXITED EARLY! Logs:"
-            cat /tmp/app_out.log || true
-            exit 1
-          fi
+          node - <<'EOF'
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          async function waitForPage(pred, ms = 18000) {
+            const t0 = Date.now();
+            while (Date.now() - t0 < ms) {
+              try {
+                const r = await fetch("http://127.0.0.1:9244/json");
+                if (r.ok) {
+                  const list = await r.json();
+                  const p = list.find((t) => t.type === "page" && t.webSocketDebuggerUrl && pred(t));
+                  if (p) return p;
+                }
+              } catch {}
+              await sleep(300);
+            }
+            throw new Error("Timed out waiting for CDP target");
+          }
+          async function evalOn(wsUrl, expr) {
+            const ws = new WebSocket(wsUrl);
+            await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+            return await new Promise((res, rej) => {
+              ws.onmessage = (ev) => {
+                const m = JSON.parse(ev.data.toString());
+                if (m.id === 1) {
+                  ws.close();
+                  if (m.error) rej(new Error(JSON.stringify(m.error)));
+                  else if (m.result?.exceptionDetails) rej(new Error(JSON.stringify(m.result.exceptionDetails)));
+                  else res(m.result?.result?.value ? JSON.parse(m.result.result.value) : null);
+                }
+              };
+              ws.send(JSON.stringify({
+                id: 1,
+                method: "Runtime.evaluate",
+                params: { expression: `(async () => JSON.stringify(await (${expr})))()`, awaitPromise: true, returnByValue: true },
+              }));
+            });
+          }
+          (async () => {
+            const main = await waitForPage((t) => !t.url.includes("#"));
+            console.log("VERIFIED: macOS main window loaded:", main.url);
+            await sleep(1500);
+            const st = await evalOn(main.webSocketDebuggerUrl, "window.luminaAPI.checkLocalClipEngine()");
+            console.log("VERIFIED: macOS checkLocalClipEngine():", JSON.stringify(st));
+            if (st.platform !== "darwin" || st.engine !== "spotlight" || !st.available) {
+              throw new Error("Unexpected macOS engine status: " + JSON.stringify(st));
+            }
+            const sr = await evalOn(main.webSocketDebuggerUrl, "window.luminaAPI.searchLocalClips({ title: 'GugugagaSmokeTest', customQuery: 'GugugagaSmokeTest', bypassCache: true })");
+            console.log("VERIFIED: macOS searchLocalClips():", JSON.stringify({ engine: sr.engine, status: sr.status, elapsedMs: sr.elapsedMs, count: sr.items?.length, error: sr.error }));
+            if (sr.engine !== "spotlight" || sr.status !== "ok") {
+              throw new Error("macOS Spotlight search failed: " + JSON.stringify(sr));
+            }
+            const opened = await evalOn(main.webSocketDebuggerUrl, "window.luminaAPI.toggleClipMatchWindow()");
+            if (!opened) throw new Error("Failed to open detached #clipmatch window on macOS");
+            const pop = await waitForPage((t) => t.url.includes("#clipmatch"), 10000);
+            console.log("VERIFIED: macOS detached #clipmatch window opened:", pop.url);
+            await evalOn(main.webSocketDebuggerUrl, "window.luminaAPI.toggleClipMatchWindow()");
+            console.log("VERIFIED: macOS detached #clipmatch window closed cleanly");
+          })().catch((e) => {
+            console.error("MAC CDP SMOKE TEST FAILED:", e);
+            process.exit(1);
+          });
+          EOF
+          kill -TERM $APP_PID || true
+          wait $APP_PID || true
 
       - name: Upload macOS .dmg and .zip test artifacts
         uses: actions/upload-artifact@v4

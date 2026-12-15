@@ -2,7 +2,7 @@
   "app": {
     "title": "GUGUGAGAVJ",
     "subtitle": "Live Visual Mixing Studio",
-    "phaseBadge": "v1.2.1"
+    "phaseBadge": "v1.3.0"
   },
   "toolbar": {
     "view2Deck": "2-Deck",
@@ -305,5 +305,33 @@
     "agreeBtn": "Agree & Start",
     "quitBtn": "Quit",
     "closeBtn": "Close"
+  },
+  "clipMatcher": {
+    "toolbarOff": "Clip Match: OFF",
+    "toolbarOn": "Clip Match: ON",
+    "toolbarTooltip": "Local Video Clip Matcher Widget (Zero CPU / RAM overhead when OFF)",
+    "windowTitle": "Local Clip Matcher",
+    "engineEverything": "Everything IPC",
+    "engineEverythingOffline": "Everything Offline",
+    "engineSpotlight": "macOS Spotlight",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "close": "Close & Sleep",
+    "searchPlaceholder": "Filter local videos by track title or artist…",
+    "searchBtn": "Search",
+    "waitingTrack": "Waiting for Shazam or Pro DJ Link track (or type manually)",
+    "resultCount": "{{count}} hits · {{ms}}ms",
+    "everythingMissingTitle": "voidtools Everything is not running",
+    "everythingMissingDesc": "On Windows, Local Clip Matcher communicates with Everything via the MIT-licensed Everything SDK WM_COPYDATA IPC protocol without blocking disk scans. Start Everything in the background, then click Retry.",
+    "openEverythingSite": "Get Everything",
+    "retryDetect": "Retry",
+    "searching": "Searching local video clips…",
+    "noResultsTitle": "No matching local video files found",
+    "noResultsHint": "Try shortening the keyword above (matches mp4/mkv/mov/avi/webm/flv/wmv/m4v/ts)",
+    "idleTitle": "Ready — waiting for recognized track",
+    "idleHint": "Automatically matches local video clips when Shazam or Pro DJ Link detects a song",
+    "dragHint": "Drag directly onto any Deck, or click A / B / C / D to load",
+    "loadToDeck": "Load into Deck {{deck}}",
+    "loadFailed": "Failed to load local video"
   }
 }

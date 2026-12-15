@@ -679,6 +679,36 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
+    // Support direct drag-and-drop from the detached Local Clip Matcher window
+    const rawCustomPath = e.dataTransfer.getData('application/x-gugugaga-local-file');
+    const rawText = e.dataTransfer.getData('text/plain');
+    const draggedLocalPath =
+      rawCustomPath ||
+      (rawText.startsWith('gugugaga-local:')
+        ? rawText.slice('gugugaga-local:'.length)
+        : '');
+    if (draggedLocalPath && window.luminaAPI?.registerLocalVideo) {
+      void (async () => {
+        setLoadError(null);
+        originalOnlineUrlRef.current = null;
+        recoveryAttemptRef.current = 0;
+        recoveryInFlightRef.current = false;
+        clearStallTimer();
+        seekOffsetRef.current = 0;
+        knownDurationRef.current = 0;
+        try {
+          const res = await window.luminaAPI!.registerLocalVideo(draggedLocalPath);
+          setDeckSource(deckId, 'local', res.fileName, res.streamUrl, {
+            needsRemux: res.needsRemux,
+          });
+        } catch (err) {
+          setLoadError(
+            err instanceof Error ? err.message : 'Failed to load local clip'
+          );
+        }
+      })();
+      return;
+    }
     const file = e.dataTransfer.files?.[0];
     if (file) {
       void loadLocalFile(file);
@@ -752,6 +782,27 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
       unsub?.();
     };
   }, [deckId]);
+
+  // Receive 1-click local video imports from the detached Local Clip Matcher window
+  useEffect(() => {
+    const unsub = window.luminaAPI?.onLocalClipImportToDeck((payload) => {
+      if (payload.deckId !== deckId) return;
+      setLoadError(null);
+      setFailedUrl(null);
+      originalOnlineUrlRef.current = null;
+      recoveryAttemptRef.current = 0;
+      recoveryInFlightRef.current = false;
+      clearStallTimer();
+      seekOffsetRef.current = 0;
+      knownDurationRef.current = 0;
+      setDeckSource(deckId, 'local', payload.fileName, payload.streamUrl, {
+        needsRemux: payload.needsRemux,
+      });
+    });
+    return () => {
+      unsub?.();
+    };
+  }, [deckId, setDeckSource]);
 
   const handleLoadUrl = async (e: React.FormEvent) => {
     e.preventDefault();

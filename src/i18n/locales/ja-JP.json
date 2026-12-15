@@ -2,7 +2,7 @@
   "app": {
     "title": "ググガガVJ",
     "subtitle": "ライブ VJ ミキサー",
-    "phaseBadge": "v1.2.1"
+    "phaseBadge": "v1.3.0"
   },
   "toolbar": {
     "view2Deck": "2デッキ",
@@ -305,5 +305,33 @@
     "agreeBtn": "同意してはじめる",
     "quitBtn": "終了する",
     "closeBtn": "閉じる"
+  },
+  "clipMatcher": {
+    "toolbarOff": "Clip Match: OFF",
+    "toolbarOn": "Clip Match: ON",
+    "toolbarTooltip": "ローカル動画の自動マッチング小窓（OFF 時は CPU・メモリ消費ゼロ）",
+    "windowTitle": "ローカル動画マッチ",
+    "engineEverything": "Everything IPC",
+    "engineEverythingOffline": "Everything 未起動",
+    "engineSpotlight": "macOS Spotlight",
+    "collapse": "折りたたむ",
+    "expand": "展開する",
+    "close": "閉じて休止",
+    "searchPlaceholder": "曲名やアーティスト名で手元の動画を検索…",
+    "searchBtn": "検索",
+    "waitingTrack": "Shazam / Pro DJ Link の曲情報を待機中（手入力検索も可）",
+    "resultCount": "{{count}}件 · {{ms}}ms",
+    "everythingMissingTitle": "Everything が起動していません",
+    "everythingMissingDesc": "Windows 版では MIT ライセンスの Everything SDK IPC 経由で高速検索します。フリーズ防止のため全ドライブ走査は行いません。voidtools Everything を起動してから「再検出」を押してください。",
+    "openEverythingSite": "Everything 公式サイトへ",
+    "retryDetect": "再検出",
+    "searching": "ローカル動画を検索中…",
+    "noResultsTitle": "一致するローカル動画が見つかりませんでした",
+    "noResultsHint": "上の入力欄でキーワードを短くして再検索できます（動画ファイルのみ対象）",
+    "idleTitle": "待機中 — 曲認識または手入力で検索",
+    "idleHint": "Shazam や Pro DJ Link で曲が変わると自動で手元の動画をピックアップします",
+    "dragHint": "各デッキへドラッグ＆ドロップ、または右側の A/B/C/D ボタンで即読込",
+    "loadToDeck": "Deck {{deck}} に読み込む",
+    "loadFailed": "ローカル動画の読み込みに失敗しました"
   }
 }

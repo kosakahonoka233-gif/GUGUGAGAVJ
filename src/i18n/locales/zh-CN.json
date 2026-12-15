@@ -2,7 +2,7 @@
   "app": {
     "title": "GUGUGAGAVJ",
     "subtitle": "实时视觉混音演出台",
-    "phaseBadge": "v1.2.1"
+    "phaseBadge": "v1.3.0"
   },
   "toolbar": {
     "view2Deck": "2 通道",
@@ -305,5 +305,33 @@
     "agreeBtn": "同意并开始使用",
     "quitBtn": "退出软件",
     "closeBtn": "关闭"
+  },
+  "clipMatcher": {
+    "toolbarOff": "Clip Match: OFF",
+    "toolbarOn": "Clip Match: ON",
+    "toolbarTooltip": "本地视频素材智能匹配小窗（关闭时零 CPU / 内存占用）",
+    "windowTitle": "本地素材匹配",
+    "engineEverything": "Everything IPC",
+    "engineEverythingOffline": "Everything 未运行",
+    "engineSpotlight": "macOS Spotlight",
+    "collapse": "折叠收起",
+    "expand": "展开列表",
+    "close": "关闭并休眠",
+    "searchPlaceholder": "输入歌名或艺人关键词搜索本地视频…",
+    "searchBtn": "搜索",
+    "waitingTrack": "等待 Shazam 或 Pro DJ Link 识别曲目（也可手动输入关键词）",
+    "resultCount": "{{count}} 条 · {{ms}}ms",
+    "everythingMissingTitle": "未检测到正在运行的 Everything",
+    "everythingMissingDesc": "Windows 端通过 MIT 开源 Everything SDK IPC 协议实现毫秒级本地视频检索。请先安装并启动 voidtools Everything（后台常驻即可），本软件不会进行卡顿的全盘扫描。",
+    "openEverythingSite": "前往 Everything 官网",
+    "retryDetect": "重新检测",
+    "searching": "正在检索本地视频素材…",
+    "noResultsTitle": "本地未找到匹配的视频文件",
+    "noResultsHint": "可尝试在上方输入框缩短关键词（仅检索 mp4/mkv/mov/avi/webm 等视频）",
+    "idleTitle": "已就绪 — 等待曲目同步或手动输入",
+    "idleHint": "Shazam 识曲或 Pro DJ Link 切歌时将自动去噪匹配本地视频",
+    "dragHint": "支持直接拖拽到任意轨道，或点击右侧 A/B/C/D 一键载入",
+    "loadToDeck": "载入到通道 {{deck}}",
+    "loadFailed": "加载本地视频失败"
   }
 }

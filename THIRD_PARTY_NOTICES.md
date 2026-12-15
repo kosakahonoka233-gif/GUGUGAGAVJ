@@ -30,6 +30,9 @@ We extend our sincere gratitude to all authors, maintainers, and contributors of
 | :--- | :--- | :--- | :--- | :--- |
 | **prolink-connect** | `0.11.0` | MIT | https://github.com/EvanPurkhiser/prolink-connect | Pioneer DJ / AlphaTheta Pro DJ Link LAN integration (CDJ/DJM metadata, BPM, Beat Grid, On-Air) |
 | **ShazamIO** (`shazamio` / `shazamio-core`) | latest | MIT | https://github.com/shazamio/ShazamIO | Audio fingerprinting & track recognition worker (`shazam_recognize`) |
+| **Koffi** | `3.5.0` | MIT | https://github.com/Koromix/koffi | Zero-dependency C FFI for MIT Everything SDK `WM_COPYDATA` IPC on Windows |
+| **Everything SDK IPC Protocol** | — | MIT | https://www.voidtools.com/support/everything/sdk/ | Windows `WM_COPYDATA` IPC message protocol for instant local video lookup (no closed-source binaries bundled) |
+| **Fuse.js** | `7.5.0` | Apache-2.0 | https://github.com/krisk/Fuse | Lightweight fuzzy similarity ranking for local video candidates |
 
 ---
 

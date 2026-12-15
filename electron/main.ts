@@ -16,6 +16,10 @@ import {
   type ProLinkSnapshot,
   type ProLinkTrackLoadedEvent,
 } from './services/ProLinkService';
+import {
+  disposeLocalVideoSearchService,
+  getLocalVideoSearchService,
+} from './services/LocalVideoSearchService';
 
 // Enable hardware-accelerated GPU video decode, zero-copy GPU textures, and smooth frame pacing
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -66,6 +70,7 @@ let outputWindow: BrowserWindow | null = null;
 let loginWindow: BrowserWindow | null = null;
 let shazamWindow: BrowserWindow | null = null;
 let layersWindow: BrowserWindow | null = null;
+let clipMatchWindow: BrowserWindow | null = null;
 let outputPowerBlockerId: number | null = null;
 const captureWindows = new Map<string, BrowserWindow>();
 const captureInFlight = new Map<string, number>();
@@ -329,6 +334,9 @@ function createMainWindow(): void {
     if (layersWindow && !layersWindow.isDestroyed()) {
       layersWindow.close();
     }
+    if (clipMatchWindow && !clipMatchWindow.isDestroyed()) {
+      clipMatchWindow.close();
+    }
     for (const win of captureWindows.values()) {
       if (!win.isDestroyed()) win.close();
     }
@@ -419,6 +427,122 @@ function createOrToggleLayersWindow(): boolean {
   layersWindow.on('closed', () => {
     layersWindow = null;
     mainWindow?.webContents.send('layers:window-status', false);
+  });
+
+  return true;
+}
+
+interface SavedWindowBounds {
+  x?: number;
+  y?: number;
+  width: number;
+  height: number;
+}
+
+function getClipMatchBoundsPath(): string {
+  return path.join(app.getPath('userData'), 'clipmatch-window-bounds.json');
+}
+
+function loadClipMatchBounds(): SavedWindowBounds {
+  const fallback: SavedWindowBounds = { width: 440, height: 600 };
+  try {
+    const file = getClipMatchBoundsPath();
+    if (!fs.existsSync(file)) return fallback;
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<SavedWindowBounds>;
+    const width =
+      typeof parsed.width === 'number' && parsed.width >= 360 && parsed.width <= 1600
+        ? Math.round(parsed.width)
+        : fallback.width;
+    const height =
+      typeof parsed.height === 'number' && parsed.height >= 360 && parsed.height <= 1400
+        ? Math.round(parsed.height)
+        : fallback.height;
+    if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+      const visible = screen.getAllDisplays().some((d) => {
+        const wa = d.workArea;
+        return (
+          parsed.x! + width > wa.x + 60 &&
+          parsed.x! < wa.x + wa.width - 60 &&
+          parsed.y! + 40 > wa.y &&
+          parsed.y! < wa.y + wa.height - 40
+        );
+      });
+      if (visible) {
+        return { x: Math.round(parsed.x), y: Math.round(parsed.y), width, height };
+      }
+    }
+    return { width, height };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveClipMatchBounds(win: BrowserWindow): void {
+  if (win.isDestroyed()) return;
+  try {
+    const b = win.getBounds();
+    fs.writeFileSync(
+      getClipMatchBoundsPath(),
+      JSON.stringify({ x: b.x, y: b.y, width: b.width, height: b.height }),
+      'utf8'
+    );
+  } catch {
+    // Ignore persistence errors
+  }
+}
+
+function createOrToggleClipMatchWindow(): boolean {
+  if (clipMatchWindow && !clipMatchWindow.isDestroyed()) {
+    clipMatchWindow.close();
+    clipMatchWindow = null;
+    return false;
+  }
+
+  const saved = loadClipMatchBounds();
+  clipMatchWindow = new BrowserWindow({
+    x: saved.x,
+    y: saved.y,
+    width: saved.width,
+    height: saved.height,
+    minWidth: 360,
+    minHeight: 380,
+    icon: getAppIconPath(),
+    alwaysOnTop: true,
+    autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#181c24' : '#e4e9f2',
+    title: 'GUGUGAGAVJ / ググガガVJ — Local Clip Matcher',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+
+  const clipMatchUrl = VITE_DEV_SERVER_URL
+    ? `${VITE_DEV_SERVER_URL}#clipmatch`
+    : `file://${path.join(DIST_PATH, 'index.html')}#clipmatch`;
+
+  void clipMatchWindow.loadURL(clipMatchUrl);
+
+  let saveTimer: NodeJS.Timeout | null = null;
+  const scheduleSave = () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      if (clipMatchWindow && !clipMatchWindow.isDestroyed()) {
+        saveClipMatchBounds(clipMatchWindow);
+      }
+    }, 300);
+  };
+  clipMatchWindow.on('move', scheduleSave);
+  clipMatchWindow.on('resize', scheduleSave);
+
+  clipMatchWindow.on('closed', () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    clipMatchWindow = null;
+    disposeLocalVideoSearchService();
+    mainWindow?.webContents.send('local-clip:window-status', false);
   });
 
   return true;
@@ -1192,6 +1316,49 @@ function registerIpcHandlers(): void {
       return true;
     }
   );
+
+  // Local Clip Matcher IPC (independent pop-out window, strictly zero-overhead when closed)
+  ipcMain.handle('local-clip:toggle-window', () => {
+    const isOpen = createOrToggleClipMatchWindow();
+    mainWindow?.webContents.send('local-clip:window-status', isOpen);
+    return isOpen;
+  });
+
+  ipcMain.handle('local-clip:send-to-deck', (_event, deckId: string, filePath: string) => {
+    const registered = mediaServer.registerLocalFile(filePath);
+    mainWindow?.webContents.send('local-clip:import-to-deck', {
+      deckId,
+      fileName: path.basename(filePath),
+      filePath,
+      streamUrl: registered.url,
+      needsRemux: registered.needsRemux,
+    });
+    return true;
+  });
+
+  ipcMain.handle('local-clip:status', () => {
+    return getLocalVideoSearchService().checkEngineStatus();
+  });
+
+  ipcMain.handle(
+    'local-clip:search',
+    async (
+      _event,
+      payload: {
+        title: string;
+        artist?: string;
+        customQuery?: string;
+        bypassCache?: boolean;
+      }
+    ) => {
+      return getLocalVideoSearchService().searchByTrack(payload);
+    }
+  );
+
+  ipcMain.handle('local-clip:dispose', () => {
+    disposeLocalVideoSearchService();
+    return true;
+  });
 }
 
 app.whenReady().then(async () => {
@@ -1229,6 +1396,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   void proLinkService.disconnect();
+  disposeLocalVideoSearchService();
   shazamWorkerClient.stop();
   mediaServer.stop();
 });

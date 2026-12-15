@@ -1,6 +1,6 @@
 {
   "name": "lumina-vj",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "author": "GUGUGAGAVJ",
   "license": "PolyForm-Noncommercial-1.0.0",
   "private": true,
@@ -15,8 +15,10 @@
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",
+    "fuse.js": "^7.5.0",
     "hls.js": "^1.5.17",
     "i18next": "^23.15.2",
+    "koffi": "^3.5.0",
     "lucide-react": "^0.454.0",
     "prolink-connect": "^0.11.0",
     "react": "^18.3.1",

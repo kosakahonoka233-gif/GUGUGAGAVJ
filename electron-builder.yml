@@ -14,9 +14,11 @@ files:
   - dist-electron/**/*
   - package.json
 
-# Unpack ffmpeg-static binary so child_process.spawn can execute it directly
+# Unpack native binaries so child_process.spawn / dlopen can load them directly
 asarUnpack:
   - node_modules/ffmpeg-static/**/*
+  - node_modules/koffi/**/*
+  - node_modules/@koromix/**/*
 
 # Bundle standalone yt-dlp, Shazam binaries, and legal notices without dev caches
 extraResources:

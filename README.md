@@ -24,7 +24,7 @@
     <a href="#中文说明"><strong>简体中文</strong></a> ·
     <a href="#更新履歴--版本更新日志"><strong>更新履歴 / Changelog</strong></a> ·
     <a href="./CONTRIBUTING.md"><strong>コントリビューション / 参与贡献</strong></a> ·
-    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.2.1)</strong></a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.3.0)</strong></a>
   </p>
   <p>
     <code>Electron 33</code> · <code>React 18</code> · <code>TypeScript</code> · <code>WebGL 2.0 (GLSL ES 3.00)</code> · <code>Web Audio API</code> · <code>Web MIDI</code> · <code>Pro DJ Link</code> · <code>ShazamIO</code>
@@ -85,7 +85,14 @@
   - AI生成タグ・歌ってみた／演奏してみた・手描き・音ゲー譜面・別シーズンの映像を自動で除外。YouTube 5件＋Bilibili 5件をプラットフォーム問わず内容重視で並べ替えます：**ノンクレジット OP/ED ＞ 本編 OP/ED・挿入歌・公式 MV ＞ 2.5次元ライブ映像（ラブライブ！・バンドリ・ウマ娘・アイマス等） ＞ PV ＞ MAD**。
   - 候補下の `A / B / C / D` ボタンを押すだけで、曲名・アーティスト・ジャケット付きで対象デッキへ読み込めます。
 
-#### 4. Pioneer DJ / AlphaTheta Pro DJ Link LAN 直結
+#### 4. ローカル動画素材マッチャー（独立フローティングウィンドウ・OFF 時負荷ゼロ）
+- **必要なときだけ使える独立ウィンドウ**：上部ツールバーの `Clip` ボタンから起動（既定は `OFF`）。Shazam ウィンドウと同様にメイン画面の外やサブディスプレイへ自由にドラッグ移動・リサイズでき、ライト／ダークテーマや言語切替もリアルタイムで同期します。**ウィンドウを閉じている間は常駐処理・IPC・メモリ消費すべて完全に 0** です。
+- **Windows / macOS ネイティブ高速検索（完全オープンソース準拠）**：
+  - **Windows**：MIT ライセンスの Everything SDK IPC プロトコル（`WM_COPYDATA`）経由で、常駐している Everything と直接通信しミリ秒単位で検索（閉源バイナリ `es.exe` は一切同梱しません）。Everything 1.4 / 1.5 Alpha 両対応。*※ exFAT フォーマットの外付け SSD を使う場合は、Everything の「ツール → オプション → 索引 → フォルダ」から対象ドライブを1回追加しておくと即座にヒットします。*
+  - **macOS**：OS 標準の Spotlight（`mdfind`）をそのまま利用するため追加ソフト不要。標準では `public.movie` に入りにくい `.mkv` / `.webm` / `.flv` も自動で拾えます。
+- **動画ファイルのみ厳密抽出＆ワンクリック／ドラッグ読込**：Shazam や Pro DJ Link で認識した曲名から `(TV Size)` や記号を自動整形し、曲名→アーティストの2段階検索＋`Fuse.js` 類似度順で上位最大 15 件を表示。Mac の `._*.mkv` ゴミファイルや TypeScript の `.ts` コード（MPEG-TS ヘッダ照合で判別）は自動除外され、右側の `[A][B][C][D]` ボタンまたは別窓からの直接ドラッグ＆ドロップでデッキへ即読込できます。
+
+#### 5. Pioneer DJ / AlphaTheta Pro DJ Link LAN 直結
 - **LAN ケーブル1本で CDJ / DJM と連携**：`169.254.x.x`（Link-Local）有線 LAN アダプターを優先検出し、仮想 CDJ 番号も空きスロットを自動選択（既定 ID 5、CDJ-2000NXS2 の4台上限・CDJ-3000 の6台上限の両対応／パッシブ監視モードあり）。
 - **曲情報・BPM・On-Air をリアルタイム取得**：CDJ 1〜4 の曲名・アーティスト・ジャケット・BPM・4拍 Beat Grid LED・On-Air 赤枠・フェーダー位置を表示。フェーダーが上がる前から `NEXT CUE` で次の曲を確認でき、そのままワンクリックでアニソン映像を検索できます。
 - **自動ソース切替**：CDJ が On-Air 中は Pro DJ Link を優先して Shazam 待機を自動停止し、LAN 切断時はメイン再生中のデッキ／Shazam・音声ビート検出へ自動で戻ります。
@@ -95,16 +102,16 @@
   3. **On-Air 自動切替（任意 ON）**：On-Air になった CDJ 1〜4 に合わせて Deck A〜D を自動でクロスフェードします。
 - **仮想 CDJ-3000 ＋ DJM-A9 デモ機能**：実機が手元になくても、切替・On-Air・BPM 変更・エフェクト連動をすべてテストできます。
 
-#### 5. 独立した「画像レイヤー」フローティングウィンドウ（透過 PNG 対応）
+#### 6. 独立した「画像レイヤー」フローティングウィンドウ（透過 PNG 対応）
 - **ブラックアウト横のボタンから起動**：動画デッキを潰さずに、独立した小窓で何枚でも画像を重ねられます。
 - **複数枚・透過 PNG の本格レイヤー管理**：透過 PNG / GIF / WebP / JPG / SVG をまとめてドロップ追加でき、元画像の縦横比を保ったまま黒フチなしで綺麗に表示。表示／非表示・前面／背面の並び替え・不透明度・拡大縮小・回転・描画モード（通常／スクリーン／加算／乗算／差の絶対値）に対応し、小窓内でもメインプレビュー上でもそのままドラッグ移動＆ホイール拡大縮小できます。
 
-#### 6. Web MIDI コントローラー＆MIDI Learn
+#### 7. Web MIDI コントローラー＆MIDI Learn
 - **複数台ホットプラグ＆LED 双方向同期**：USB MIDI 機器をつなぐと自動認識し、CUE・ミュート・エフェクトの ON/OFF に合わせてハードウェア側の LED も自動点灯／消灯します。
 - **4機種の内蔵プリセット**：`KORG nanoKONTROL2`、`AKAI MIDImix`、`Numark DJ2GO2 Touch`（ジョグでの細かなシーク対応）、`AKAI LPD8`（押している間だけ効くモメンタリーFXパッド＋8ノブ）。
 - **ワンクリック MIDI Learn**：画面のツマミやボタンを選んで物理コントローラーを動かすだけで即割り当て。JSON の書き出し／読み込みや、機材なしで確認できる仮想 MIDI テスターも内蔵しています。
 
-#### 7. マルチオーディオ CUE 試聴・テーマ切替・省負荷設計
+#### 8. マルチオーディオ CUE 試聴・テーマ切替・省負荷設計
 - **ヘッドホン CUE 出力**：Web Audio API の `setSinkId()` により、メイン出力（PA）とモニター出力（CUE）を別々のオーディオ機器へ分離できます。
 - **ニューモーフィズム UI（ライト／ダーク自動切替）**：OS テーマに自動追従し、日本語・簡体字中国語・英語をいつでも切替可能。日本語／中国語の PDF 説明書も同梱しています。
 - **ノートPC向けの軽量＆GPU ハードウェアデコード設計**：Windows の `ANGLE D3D11` / `D3D11VideoDecoder` による GPU ハードウェアデコードとゼロコピー WebGL2 テクスチャ転送、高リフレッシュレート画面でも無駄な描画を行わない **30fps 固定ペーシング**（`1080p30` / `720p30`）、外部出力への GPU H.264 ハードウェアエンコード優先送信、裏処理の別プロセス分離により、16GB メモリのノートPCでも安定・滑らかに動作します。
@@ -112,7 +119,7 @@
 ### ダウンロード＆インストール
 
 #### Windows 64-bit（インストール不要版）
-Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.2.1_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
+Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.3.0_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4 対応）
 
@@ -135,7 +142,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方法 3：`.dmg` をブラウザから手動ダウンロードする場合**
-1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.2.1-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
+1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.3.0-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
 2. 初回起動時に警告が出た場合は、ターミナルで以下の1行を実行してください（次回以降はダブルクリックで起動できます）：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -153,15 +160,16 @@ brew install --cask --no-quarantine gugugagavj
 1. **四通道零拷贝 WebGL 2.0 实时合成引擎**：2/4 通道无缝切换（后台播放不中断）、任意四轨道交叉推子（`A↔B / B↔C / C↔D / D↔A`）、4 种转场特效（Fade / Wipe / Glitch / Zoom Blur）、6 种混合模式、几何变换与四边裁剪、9 项通道/主输出 GPU 滤镜、7 种多屏布局预设、一键无边框全屏外接大屏（1920×1080 1:1 像素对齐）。
 2. **全格式本地视频 + YouTube / Bilibili 直链硬解**：原生硬解 MP4/WebM + 内置 FFmpeg 实时零转码流式封装 MKV/AVI/MOV/FLV；YouTube/B站 1080p H.264 稳定流、后台 SSD 缓存、剪贴板自动读取、Cookies 认证中心（Firefox 一键同步 / 导入导出 / 内置登录）及离屏网页采集兜底。
 3. **动漫歌（Anisong）专属 Shazam 听歌识曲悬浮窗**：独立低优先级 `UtilityProcess` + 常驻 `--daemon` 识曲（热识别 ~220ms，零冷启动卡顿）、4.5 秒热门曲秒出 + 12 秒完整采样、AudioWorklet 录音与 Web Worker 异步编码；日语维基消歧义 + Innertube JSON API / B站双源检索（YouTube 5 + B站 5 按内容混排：NCOP/NCED ＞ 原动画 OP/ED/MV ＞ 2.5次元真人演唱会 Cut ＞ PV ＞ MAD，过滤 AI/翻唱/手书/音游谱面）。
-4. **Pioneer DJ / AlphaTheta Pro DJ Link 局域网直连**：自动优先 `169.254.x.x` 有线网卡，实时读取 CDJ 1–4 曲目/封面/精确 BPM/Beat Grid/On-Air 红圈与 `NEXT CUE`；支持 On-Air 自动暂停 Shazam、Beat-Sync GPU 节拍特效、可选 On-Air 自动切画面与内置虚拟 CDJ-3000 + DJM-A9 测试台。
-5. **磨砂玻璃 Now Playing 卡片（1:1 双屏同步）**：默认自动跟随主播放轨道（Mix 模式占比 > 50%），支持原地手动编辑曲名/艺人、默认 50% 磨砂透明度与浅/深色调可调、自由拖动缩放与隐藏。
-6. **独立「图片图层」多图透明 PNG 悬浮窗**：按钮位于主监视器「黑场」旁，不占用视频轨道；支持一次导入多张透明 PNG/GIF/图片，自由排序、调透明度/缩放/旋转/混合模式，在浮窗或主画面直接拖动缩放并 1:1 同步至外接大屏。
-7. **Web MIDI 硬件控制器 + 多声卡 CUE 耳机监听**：支持多设备热插拔、4 套出厂自动预设（`KORG nanoKONTROL2` / `AKAI MIDImix` / `Numark DJ2GO2 Touch` / `AKAI LPD8`）、一键 MIDI Learn 与双向 LED 灯效同步；Web Audio `setSinkId()` 独立分流舞台主输出与耳机监听。
+4. **独立「本地视频素材智能匹配小窗」（关闭时零开销，支持跨屏拖出）**：顶栏 `Clip` 按钮一键唤出独立系统悬浮窗（默认关闭，关闭时 0 进程、0 IPC、0 内存占用），可像 Shazam 一样自由拖到主窗口外或副屏。Windows 端基于 **MIT 协议 Everything SDK（`WM_COPYDATA` IPC）** 与后台 Everything 毫秒级直连（严禁打包闭源 `es.exe`），macOS 端零依赖调用原生 Spotlight（`mdfind`）。自动清洗 Shazam / Pro DJ Link 歌名后缀并按 `Fuse.js` 相似度排序（上限 15 条），严格拦截 `._*` 残留文件与 TypeScript `.ts` 代码文件（MPEG-TS 文件头校验），支持 `[A][B][C][D]` 一键载入与跨窗拖拽至轨道。
+5. **Pioneer DJ / AlphaTheta Pro DJ Link 局域网直连**：自动优先 `169.254.x.x` 有线网卡，实时读取 CDJ 1–4 曲目/封面/精确 BPM/Beat Grid/On-Air 红圈与 `NEXT CUE`；支持 On-Air 自动暂停 Shazam、Beat-Sync GPU 节拍特效、可选 On-Air 自动切画面与内置虚拟 CDJ-3000 + DJM-A9 测试台。
+6. **磨砂玻璃 Now Playing 卡片（1:1 双屏同步）**：默认自动跟随主播放轨道（Mix 模式占比 > 50%），支持原地手动编辑曲名/艺人、默认 50% 磨砂透明度与浅/深色调可调、自由拖动缩放与隐藏。
+7. **独立「图片图层」多图透明 PNG 悬浮窗**：按钮位于主监视器「黑场」旁，不占用视频轨道；支持一次导入多张透明 PNG/GIF/图片，自由排序、调透明度/缩放/旋转/混合模式，在浮窗或主画面直接拖动缩放并 1:1 同步至外接大屏。
+8. **Web MIDI 硬件控制器 + 多声卡 CUE 耳机监听**：支持多设备热插拔、4 套出厂自动预设（`KORG nanoKONTROL2` / `AKAI MIDImix` / `Numark DJ2GO2 Touch` / `AKAI LPD8`）、一键 MIDI Learn 与双向 LED 灯效同步；Web Audio `setSinkId()` 独立分流舞台主输出与耳机监听。
 
 ### 下载与安装（Windows & macOS）
 
 #### Windows 64-bit（绿色免安装）
-无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.2.1_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
+无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.3.0_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4）
 
@@ -184,7 +192,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方式 3：浏览器手动下载 `.dmg`**
-1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.2.1-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
+1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.3.0-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
 2. 首次打开若被系统拦截，在终端执行一次以下命令即可永久放行：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -197,6 +205,28 @@ brew install --cask --no-quarantine gugugagavj
 
 <a id="更新履歴--版本更新日志"></a>
 ## 更新履歴 / 版本更新日志
+
+### [v1.3.0] - 2026-12-16
+
+#### 日本語
+- **新機能：独立「ローカル素材マッチャー（Local Clip Matcher）」ウィンドウを追加**
+  - Shazam ウィンドウとは完全に独立した OS フローティング窓（上部ツールバーの `Clip` ボタンから起動、既定は `OFF`）。メイン画面の外やサブディスプレイへ自由にドラッグ移動・リサイズでき、位置・サイズ記憶、ライト／ダークテーマ連動、日／中／英 3 言語同期に対応。
+  - **OFF 時は完全休眠（負荷 0）**：ウィンドウを閉じている間は曲目監視・IPC・サブプロセス・メモリ確保を一切行わず、VJ 本番環境への影響をゼロに抑えています。
+  - **Windows / macOS クロスプラットフォーム超高速検索（オープンソース準拠）**：Windows では閉源バイナリ（`es.exe` 等）を使わず、**MIT ライセンスの Everything SDK IPC（`WM_COPYDATA`）** 経由で Everything 1.4 / 1.5 Alpha とミリ秒通信（管理者権限越えの UIPI フィルタ対応）。macOS では OS 標準の **Spotlight（`mdfind`）** をゼロ依存で呼び出し、`.mkv` / `.webm` / `.flv` も含めて検索します。
+  - **曲名クリーニング＆動画専用フィルタリング**：Shazam / Pro DJ Link の曲名から `(TV Size)`・`[Official Video]`・`feat.`・装飾記号を自動除去し、曲名→アーティストの 2 段階検索＋`Fuse.js` 類似度ランキング（最大 15 件・500ms デバウンス・キャッシュ付き）を実行。さらに Mac の 4KB `._*` ゴミファイル・システムフォルダ・TypeScript `.ts` コード（MPEG-TS 同期バイト `0x47` で判別）を厳密除外し、**確実に再生できる動画ファイルだけ**を表示します。
+  - **ワンクリック `[A][B][C][D]` 読込＆クロスウィンドウ D&D**：候補右側のボタン 1 回、または別窓からデッキへそのままドラッグ＆ドロップしてローカル素材を即再生可能。
+  - *ヒント：Windows で exFAT 形式の外付け SSD をお使いの場合、Everything 側の「ツール → オプション → 索引 → フォルダ」から対象ドライブを追加しておくと外付け SSD 内の動画も一瞬でヒットします。*
+
+#### 简体中文
+- **重磅新功能：新增独立「本地视频素材智能匹配小窗（Local Clip Matcher）」**
+  - 与 Shazam 面板完全解耦的**独立系统悬浮窗**（顶栏 `Clip` 开关，默认关闭），支持像 Shazam 一样自由拖出主界面、跨多屏摆放、记忆坐标尺寸，并实时同步主界面的浅色 / 暗色主题与中／日／英三语。
+  - **关闭时严格零开销（Zero-Overhead）**：窗口关闭期间完全销毁渲染进程并释放检索服务，0 监听、0 IPC、0 额外 CPU/内存占用。
+  - **跨平台毫秒级检索（100% 开源合规）**：Windows 端绝不打包闭源 `es.exe`，而是通过 **MIT 协议 Everything SDK 的 `WM_COPYDATA` 窗口消息 IPC**（`koffi` MIT）直连本机 Everything 1.4 / 1.5 Alpha（支持跨权限 UIPI 通信与未启动引导）；macOS 端零依赖调用原生 **Spotlight（`mdfind`）**（兼容 `.mkv` / `.webm` / `.flv`）。
+  - **智能歌名清洗 + 严格仅限真实视频文件**：自动剔除 Shazam / Pro DJ Link 歌名中的 `(TV Size)`、`[Official Video]`、`feat.` 与多余符号，采用「核心歌名 → 艺人回退」两级检索 + `Fuse.js` 相似度排序（500ms 防抖 + 缓存，最多返回 15 条）；三层严格过滤彻底屏蔽 `._*.mkv`（macOS 4KB 残余文件）、回收站、`node_modules` 及 TypeScript `.ts` 源码文件（基于 MPEG-2 TS `0x47` 文件头魔数校验）。
+  - **一键载入 `[A][B][C][D]` + 跨窗拖拽**：每条候选支持点右侧 `[A][B][C][D]` 一键直入对应通道，也支持直接跨窗拖拽至主界面任意轨道。
+  - *提示：若 Windows 端使用 exFAT 格式移动 SSD，在 Everything 的「工具 → 选项 → 索引 → 文件夹」中添加一次移动硬盘即可实现毫秒级匹配。*
+
+---
 
 ### [v1.2.1] - 2026-12-16
 
@@ -355,7 +385,7 @@ npm run build:electron # Windows パッケージ作成 / 打包桌面版
 本プロジェクトは以下のオープンソースソフトウェア・コミュニティの成果に支えられています。開発者の皆さまに深く感謝いたします。／ 本项目离不开以下优秀开源项目与社区的支持，谨致以诚挚感谢：
 
 - **デスクトップ・UI / 框架与界面**：[Electron](https://github.com/electron/electron) (MIT) · [React](https://github.com/facebook/react) (MIT) · [TypeScript](https://github.com/microsoft/TypeScript) (Apache-2.0) · [Vite](https://github.com/vitejs/vite) (MIT) · [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) (MIT) · [Zustand](https://github.com/pmndrs/zustand) (MIT) · [i18next / react-i18next](https://github.com/i18next/i18next) (MIT) · [Lucide Icons](https://github.com/lucide-icons/lucide) (ISC) · [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0)
-- **DJ 連携・楽曲認識 / DJ 联动与识曲**：[prolink-connect](https://github.com/EvanPurkhiser/prolink-connect) (MIT) · [ShazamIO](https://github.com/shazamio/ShazamIO) (MIT)
+- **DJ 連携・楽曲認識・ローカル検索 / DJ 联动、识曲与本地检索**：[prolink-connect](https://github.com/EvanPurkhiser/prolink-connect) (MIT) · [ShazamIO](https://github.com/shazamio/ShazamIO) (MIT) · [koffi](https://github.com/Koromix/koffi) (MIT) · [Fuse.js](https://github.com/krisk/Fuse) (Apache-2.0) · [Everything SDK IPC](https://www.voidtools.com/support/everything/sdk/) (MIT)
 - **メディア処理・ビルド / 音视频与构建**：[FFmpeg](https://ffmpeg.org/) · [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) (GPL-3.0-or-later) · [nwjs-ffmpeg-prebuilt](https://github.com/nwjs-ffmpeg-prebuilt/nwjs-ffmpeg-prebuilt) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) · [electron-builder](https://github.com/electron-userland/electron-builder) (MIT) · [PyInstaller](https://github.com/pyinstaller/pyinstaller)
 
 全コンポーネントのバージョン・ライセンス一覧および商標表記は [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) にまとめています。／ 完整组件版本、开源协议与商标声明请参阅 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。

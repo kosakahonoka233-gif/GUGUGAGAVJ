@@ -4,6 +4,25 @@
 
 ---
 
+## [v1.3.0] - 2026-12-16
+
+### 🇯🇵 日本語
+- **新機能：独立「ローカル素材マッチャー（Local Clip Matcher）」ウィンドウを追加**
+  - Shazam パネルとは完全に独立した OS フローティングウィンドウ（上部ツールバーの `Clip` ボタンから起動、既定 `OFF`）。メイン画面外やサブモニターへ自由に移動・サイズ変更でき、位置・サイズ記憶、ライト／ダークテーマ連動、3 言語同期に対応。
+  - **OFF 時は負荷完全ゼロ**：ウィンドウが閉じている間は曲目監視・IPC・検索エンジン初期化を一切行わず、CPU・メモリ負荷を 0 に維持。
+  - **Windows / macOS ネイティブ高速検索（完全オープンソース準拠）**：Windows では閉源バイナリ（`es.exe` 等）を一切同梱せず、MIT ライセンスの Everything SDK IPC（`WM_COPYDATA` / `koffi`）経由で Everything 1.4 / 1.5 Alpha と直接通信。macOS では標準の Spotlight（`mdfind`）を単一クエリ式で実行し、`.mkv` / `.webm` / `.flv` も含めて高速検索。
+  - **曲名クリーニング＆厳密動画フィルタ**：`(TV Size)`・`[Official Video]`・`feat.`・記号を自動整形し、曲名→アーティストの 2 段階検索＋`Fuse.js` 類似度順で上位 15 件を表示（500ms デバウンス＆キャッシュ）。`._*`（Mac 4KB メタデータ）・システムフォルダ・TypeScript `.ts` ファイル（MPEG-TS 同期バイト `0x47` 検証）を自動除外し、再生可能な動画のみ抽出。
+  - **ワンクリック `[A][B][C][D]` 読込＆クロスウィンドウ D&D** に対応。Windows / macOS（Apple Silicon `arm64`）両環境でビルド＆自動検証済み。
+
+### 🇨🇳 简体中文
+- **新增独立「本地视频素材智能匹配小窗（Local Clip Matcher）」**
+  - 独立于 Shazam 的系统级悬浮窗（顶栏 `Clip` 按钮，默认 `OFF`），支持自由拖出主界面、跨屏摆放、记忆坐标尺寸，实时同步主界面的浅/暗主题与中/日/英三语；窗口关闭时彻底释放，保持严格 0 资源占用。
+  - **跨平台毫秒级检索（100% 开源合规）**：Windows 端通过 MIT 协议 Everything SDK 的 `WM_COPYDATA` 窗口消息 IPC（`koffi` MIT）直连 Everything 1.4 / 1.5 Alpha（严禁打包闭源 `es.exe`），macOS 端零依赖调用原生 Spotlight（`mdfind`）并兼容 `.mkv` / `.webm` / `.flv`。
+  - **歌名智能清洗 + 三层严格视频过滤**：自动清除 `(TV Size)`、`[Official Video]`、`feat.` 及多余符号，两级检索 + `Fuse.js` 模糊排序（500ms 防抖 + 缓存，最多 15 条）；自动拦截 macOS 4KB `._*` 残留文件、系统垃圾目录及 TypeScript `.ts` 源码（基于 MPEG-TS `0x47` 魔数校验），仅返回真实可播视频。
+  - 支持 `[A][B][C][D]` 一键直载与跨窗拖拽至任意轨道；同步发布 Windows 64-bit 与 macOS Apple Silicon `arm64` 双端版本。
+
+---
+
 ## [v1.2.1] - 2026-12-16
 
 ### 🇯🇵 日本語

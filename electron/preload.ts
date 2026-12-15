@@ -222,6 +222,41 @@ export interface ProLinkSearchQueryPayload {
   coverArt?: string;
 }
 
+export interface LocalClipMatchItem {
+  filePath: string;
+  fileName: string;
+  folderPath: string;
+  shortFolder: string;
+  extension: string;
+  sizeBytes: number;
+  score?: number;
+}
+
+export interface LocalClipEngineStatus {
+  platform: string;
+  engine: 'everything' | 'spotlight' | 'unsupported';
+  available: boolean;
+  error?: string;
+}
+
+export interface LocalClipDeckImportPayload {
+  deckId: 'A' | 'B' | 'C' | 'D';
+  fileName: string;
+  filePath: string;
+  streamUrl: string;
+  needsRemux: boolean;
+}
+
+export interface LocalClipSearchResponse {
+  engine: 'everything' | 'spotlight' | 'unsupported';
+  status: 'ok' | 'everything_not_running' | 'timeout' | 'error' | 'unsupported';
+  queryUsed: string;
+  fallbackUsed: boolean;
+  items: LocalClipMatchItem[];
+  elapsedMs: number;
+  error?: string;
+}
+
 export interface LuminaElectronAPI {
   toggleOutputWindow: (displayId?: number) => Promise<boolean>;
   getDisplays: () => Promise<DisplayInfo[]>;
@@ -292,6 +327,20 @@ export interface LuminaElectronAPI {
   onShazamProLinkQuery: (
     callback: (payload: ProLinkSearchQueryPayload) => void
   ) => () => void;
+  toggleClipMatchWindow: () => Promise<boolean>;
+  onClipMatchWindowStatus: (callback: (isOpen: boolean) => void) => () => void;
+  sendLocalClipToDeck: (deckId: string, filePath: string) => Promise<boolean>;
+  onLocalClipImportToDeck: (
+    callback: (payload: LocalClipDeckImportPayload) => void
+  ) => () => void;
+  checkLocalClipEngine: () => Promise<LocalClipEngineStatus>;
+  searchLocalClips: (payload: {
+    title: string;
+    artist?: string;
+    customQuery?: string;
+    bypassCache?: boolean;
+  }) => Promise<LocalClipSearchResponse>;
+  disposeLocalClipSearch: () => Promise<boolean>;
 }
 
 const api: LuminaElectronAPI = {
@@ -453,6 +502,29 @@ const api: LuminaElectronAPI = {
     ipcRenderer.on('shazam:prolink-query', listener);
     return () => ipcRenderer.removeListener('shazam:prolink-query', listener);
   },
+  toggleClipMatchWindow: () => ipcRenderer.invoke('local-clip:toggle-window'),
+  onClipMatchWindowStatus: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, isOpen: boolean) => {
+      callback(isOpen);
+    };
+    ipcRenderer.on('local-clip:window-status', listener);
+    return () => ipcRenderer.removeListener('local-clip:window-status', listener);
+  },
+  sendLocalClipToDeck: (deckId: string, filePath: string) =>
+    ipcRenderer.invoke('local-clip:send-to-deck', deckId, filePath),
+  onLocalClipImportToDeck: (callback) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: LocalClipDeckImportPayload
+    ) => {
+      callback(payload);
+    };
+    ipcRenderer.on('local-clip:import-to-deck', listener);
+    return () => ipcRenderer.removeListener('local-clip:import-to-deck', listener);
+  },
+  checkLocalClipEngine: () => ipcRenderer.invoke('local-clip:status'),
+  searchLocalClips: (payload) => ipcRenderer.invoke('local-clip:search', payload),
+  disposeLocalClipSearch: () => ipcRenderer.invoke('local-clip:dispose'),
 };
 
 contextBridge.exposeInMainWorld('luminaAPI', api);

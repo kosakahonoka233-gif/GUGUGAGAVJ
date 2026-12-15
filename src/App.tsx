@@ -4,6 +4,7 @@ import {
   FirstRunNoticeModal,
   hasAcceptedFirstRunNotice,
 } from './components/layout/FirstRunNoticeModal';
+import { LocalClipMatcherWindow } from './components/clipmatcher/LocalClipMatcherWindow';
 import { DeckGrid } from './components/deck/DeckGrid';
 import { MasterMonitor } from './components/master/MasterMonitor';
 import { MasterConsole } from './components/master/MasterConsole';
@@ -62,7 +63,8 @@ export const App: React.FC = () => {
   const isMainApp =
     window.location.hash !== '#output' &&
     window.location.hash !== '#shazam' &&
-    window.location.hash !== '#layers';
+    window.location.hash !== '#layers' &&
+    window.location.hash !== '#clipmatch';
 
   const [noticeMode, setNoticeMode] = useState<'first-run' | 'info' | null>(() =>
     isMainApp && !hasAcceptedFirstRunNotice() ? 'first-run' : null
@@ -91,6 +93,11 @@ export const App: React.FC = () => {
   // Independent floating Multi-Image / Transparent PNG Layers window (only launched on user click)
   if (window.location.hash === '#layers') {
     return <ImageLayersWindow />;
+  }
+
+  // Independent pop-out Local Clip Matcher window (draggable across monitors, zero overhead when closed)
+  if (window.location.hash === '#clipmatch') {
+    return <LocalClipMatcherWindow />;
   }
 
   return (
