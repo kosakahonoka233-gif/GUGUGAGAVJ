@@ -317,6 +317,18 @@ npm run build:electron # Windows パッケージ作成 / 打包桌面版
 ## 免責事項 / 免责声明 / Disclaimer
 
 > [!NOTE]
-> - 🇯🇵 **本ソフトウェアは汎用的なローカル動画ミキシング・ステージビジュアル演出ツールであり、いかなる映像・音声コンテンツもホスティングまたは配布していません。** サードパーティ URL 読込や外部ツール連携機能は、利用者ご自身が権利を保有する素材、または適法な許諾を得た素材の再生のみを目的としています。利用にあたっては、居住国・地域の著作権法および各サードパーティプラットフォームの利用規約を遵守するものとし、本ソフトウェアの利用によって生じた一切の責任は利用者ご本人が負うものとします。
-> - 🇨🇳 **本软件仅为通用本地视频混音与舞台视觉工具，不托管、不分发任何音视频内容。** 任何第三方链接／外部工具功能仅供用户播放自有或已获合法授权的素材，用户须自行遵守所在国家／地区的著作权法及第三方平台服务条款，由此产生的责任由使用者自行承担。
-> - 🇬🇧 **This software is solely a general-purpose local video mixing and stage visual tool; it does not host or distribute any audio or video content.** Any third-party URL loading or external tool integration is intended strictly for playing media that you own or have lawful authorization to use. Users are solely responsible for complying with applicable copyright laws and third-party platform Terms of Service in their jurisdiction, and assume full responsibility for any consequences arising from their use.
+> - 🇯🇵 **本ソフトウェアは汎用的なローカル動画ミキシング・ステージビジュアル演出ツールであり、いかなる映像・音声コンテンツもホスティングまたは配布していません。** サードパーティ URL 読込や外部ツール連携機能は、利用者ご自身が権利を保有する素材、または適法な許諾を得た素材の再生のみを目的としています。利用にあたっては、居住国・地域の著作権法および各サードパーティプラットフォームの利用規約を遵守するものとし、本ソフトウェアの利用によって生じた一切の責任は利用者ご本人が負うものとします。また、記載のブランド・商標は各権利者に帰属し、本プロジェクトは独立した非公式プロジェクトです。
+> - 🇨🇳 **本软件仅为通用本地视频混音与舞台视觉工具，不托管、不分发任何音视频内容。** 任何第三方链接／外部工具功能仅供用户播放自有或已获合法授权的素材，用户须自行遵守所在国家／地区的著作权法及第三方平台服务条款，由此产生的责任由使用者自行承担。文中提及的第三方商标与品牌均归各自权利人所有，本项目为独立非官方项目，与其无任何隶属或合作关系。
+> - 🇬🇧 **This software is solely a general-purpose local video mixing and stage visual tool; it does not host or distribute any audio or video content.** Any third-party URL loading or external tool integration is intended strictly for playing media that you own or have lawful authorization to use. Users are solely responsible for complying with applicable copyright laws and third-party platform Terms of Service in their jurisdiction, and assume full responsibility for any consequences arising from their use. All mentioned trademarks belong to their respective owners; this is an independent, unofficial project.
+
+---
+
+## オープンソース謝辞 / 开源致谢 / Open-Source Acknowledgements
+
+本プロジェクトは以下のオープンソースソフトウェア・コミュニティの成果に支えられています。開発者の皆さまに深く感謝いたします。／ 本项目离不开以下优秀开源项目与社区的支持，谨致以诚挚感谢：
+
+- **デスクトップ・UI / 框架与界面**：[Electron](https://github.com/electron/electron) (MIT) · [React](https://github.com/facebook/react) (MIT) · [TypeScript](https://github.com/microsoft/TypeScript) (Apache-2.0) · [Vite](https://github.com/vitejs/vite) (MIT) · [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) (MIT) · [Zustand](https://github.com/pmndrs/zustand) (MIT) · [i18next / react-i18next](https://github.com/i18next/i18next) (MIT) · [Lucide Icons](https://github.com/lucide-icons/lucide) (ISC) · [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0)
+- **DJ 連携・楽曲認識 / DJ 联动与识曲**：[prolink-connect](https://github.com/EvanPurkhiser/prolink-connect) (MIT) · [ShazamIO](https://github.com/shazamio/ShazamIO) (MIT)
+- **メディア処理・ビルド / 音视频与构建**：[FFmpeg](https://ffmpeg.org/) · [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) (GPL-3.0-or-later) · [nwjs-ffmpeg-prebuilt](https://github.com/nwjs-ffmpeg-prebuilt/nwjs-ffmpeg-prebuilt) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) · [electron-builder](https://github.com/electron-userland/electron-builder) (MIT) · [PyInstaller](https://github.com/pyinstaller/pyinstaller)
+
+全コンポーネントのバージョン・ライセンス一覧および商標表記は [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) にまとめています。／ 完整组件版本、开源协议与商标声明请参阅 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
