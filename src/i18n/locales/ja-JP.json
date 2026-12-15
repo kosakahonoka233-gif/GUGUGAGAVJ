@@ -288,5 +288,22 @@
     "simSwapOnAir": "On-Air 切替",
     "simHint": "実機がなくても、曲ロード・On-Air 赤枠・3秒後の Now Playing 表示・Beat Grid 同期FX・自動クロスフェードをそのまま試せます。",
     "shazamTakeoverTitle": "Pro DJ Link 連携中（Shazam 待機停止）"
+  },
+  "notice": {
+    "toolbarBtn": "利用声明・ライセンス",
+    "title": "ググガガVJ / GUGUGAGAVJ へようこそ",
+    "subtitle": "初回起動にあたり、以下の内容をご確認ください",
+    "infoSubtitle": "永久無料・非商用宣言、免責事項およびオープンソース謝辞",
+    "licenseBadge": "PolyForm Noncommercial 1.0.0",
+    "pledgeTitle": "1. 永久無料・永続非商用宣言",
+    "pledgeBody": "本ソフトウェアは永久無料・ソース公開プロジェクトであり、今後も一切有料化・商用化しません。体験期限・機能制限・透かし・アカウント登録は一切ありません。個人利用・学習・非商用での改変／フォーク（著作権表示とライセンス保持必須）に加え、クラブ・アニクラ等の VJ 現場でも無料でお使いいただけます。著作権者の書面許可なく販売・有料配布・商用製品への組み込みを行うことは禁止です。",
+    "disclaimerTitle": "2. 免責事項・サードパーティ規約および商標について",
+    "disclaimerBody": "本ソフトウェアは汎用的なローカル動画ミキシング・ステージビジュアル演出ツールであり、いかなる映像・音声コンテンツもホスティングまたは配布していません。サードパーティ URL 読込や外部ツール連携機能は、利用者ご自身が権利を保有する素材、または適法な許諾を得た素材の再生のみを目的としています。居住国・地域の著作権法および各プラットフォームの利用規約を遵守するものとし、利用によって生じた一切の責任は利用者ご本人が負うものとします。記載の各商標（YouTube、Bilibili、Shazam、Pioneer DJ / Pro DJ Link、KORG、AKAI、Numark 等）は各権利者に帰属し、本プロジェクトは独立した非公式プロジェクトです。",
+    "creditsTitle": "3. オープンソース謝辞",
+    "creditsBody": "本アプリは以下のオープンソースプロジェクトの成果に支えられています：Electron (MIT)、React (MIT)、TypeScript (Apache-2.0)、Vite (MIT)、Zustand (MIT)、i18next (MIT)、Lucide Icons (ISC)、hls.js (Apache-2.0)、prolink-connect (MIT)、ShazamIO (MIT)、FFmpeg / ffmpeg-static (LGPL/GPL)、nwjs-ffmpeg-prebuilt、yt-dlp (Unlicense)、PyInstaller。詳細は同梱の THIRD_PARTY_NOTICES.md および LICENSE をご確認ください。",
+    "agreeCheckbox": "上記の内容を確認し、法令および各規約を遵守したうえで利用することに同意します",
+    "agreeBtn": "同意してはじめる",
+    "quitBtn": "終了する",
+    "closeBtn": "閉じる"
   }
 }

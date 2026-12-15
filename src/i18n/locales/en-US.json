@@ -288,5 +288,22 @@
     "simSwapOnAir": "Swap On-Air",
     "simHint": "Test On-Air red ring, Next Cue preview, 3s Now Playing overlay, Beat Grid GPU FX, and Auto-Crossfade without physical CDJs.",
     "shazamTakeoverTitle": "Pro DJ Link Active (Shazam Paused)"
+  },
+  "notice": {
+    "toolbarBtn": "Notice & License",
+    "title": "Welcome to GUGUGAGAVJ",
+    "subtitle": "Please review the notice and license terms before first use",
+    "infoSubtitle": "Free-Forever Pledge, Disclaimer & Open-Source Acknowledgements",
+    "licenseBadge": "PolyForm Noncommercial 1.0.0",
+    "pledgeTitle": "1. Free Forever & Non-Commercial Pledge",
+    "pledgeBody": "GUGUGAGAVJ is permanently free, source-open, and will never be commercialized. There are no trials, paywalls, watermarks, or account walls. Free for personal study, non-commercial forks/modifications (with copyright & license notices intact), and live VJ/DJ performances including club & Anikura events. Commercial resale, paid distribution, or integration into paid products is strictly prohibited without written permission.",
+    "disclaimerTitle": "2. Copyright, Third-Party ToS & Trademark Disclaimer",
+    "disclaimerBody": "This software is solely a general-purpose local video mixing and stage visual tool; it does not host or distribute any audio or video content. Any third-party URL loading or external tool integration is intended strictly for playing media that you own or have lawful authorization to use. Users are solely responsible for complying with applicable copyright laws and third-party platform Terms of Service in their jurisdiction, and assume full responsibility for any consequences arising from their use. All mentioned trademarks (YouTube, Bilibili, Shazam, Pioneer DJ / Pro DJ Link, KORG, AKAI, Numark, etc.) belong to their respective owners; this is an independent, unofficial project.",
+    "creditsTitle": "3. Open-Source Acknowledgements",
+    "creditsBody": "Built with gratitude on open-source software: Electron (MIT), React (MIT), TypeScript (Apache-2.0), Vite (MIT), Zustand (MIT), i18next (MIT), Lucide Icons (ISC), hls.js (Apache-2.0), prolink-connect (MIT), ShazamIO (MIT), FFmpeg / ffmpeg-static (LGPL/GPL), nwjs-ffmpeg-prebuilt, yt-dlp (Unlicense), and PyInstaller. See THIRD_PARTY_NOTICES.md and LICENSE for full details.",
+    "agreeCheckbox": "I have read and agree to the notice and license terms above",
+    "agreeBtn": "Agree & Start",
+    "quitBtn": "Quit",
+    "closeBtn": "Close"
   }
 }

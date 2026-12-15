@@ -12,6 +12,7 @@ import {
   Moon,
   ChevronDown,
   Disc3,
+  Info,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useVJStore } from '../../store/useVJStore';
@@ -86,7 +87,11 @@ const TelemetryHud: React.FC = () => {
   );
 };
 
-export const TopToolbar: React.FC = () => {
+interface TopToolbarProps {
+  onOpenNotice?: () => void;
+}
+
+export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenNotice }) => {
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useTheme();
   const viewMode = useVJStore((s) => s.viewMode);
@@ -345,6 +350,18 @@ export const TopToolbar: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Legal Notice & Open-Source Credits Button */}
+        {onOpenNotice && (
+          <button
+            type="button"
+            onClick={onOpenNotice}
+            className="p-1.5 rounded-lg bg-studio-surface text-slate-300 hover:text-neon-cyan transition-colors shrink-0"
+            title={t('notice.toolbarBtn')}
+          >
+            <Info className="w-3.5 h-3.5" />
+          </button>
+        )}
 
         {/* Dark / Light Neumorphism Theme Toggle */}
         <button

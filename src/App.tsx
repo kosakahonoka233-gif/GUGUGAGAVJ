@@ -1,5 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TopToolbar } from './components/layout/TopToolbar';
+import {
+  FirstRunNoticeModal,
+  hasAcceptedFirstRunNotice,
+} from './components/layout/FirstRunNoticeModal';
 import { DeckGrid } from './components/deck/DeckGrid';
 import { MasterMonitor } from './components/master/MasterMonitor';
 import { MasterConsole } from './components/master/MasterConsole';
@@ -60,6 +64,10 @@ export const App: React.FC = () => {
     window.location.hash !== '#shazam' &&
     window.location.hash !== '#layers';
 
+  const [noticeMode, setNoticeMode] = useState<'first-run' | 'info' | null>(() =>
+    isMainApp && !hasAcceptedFirstRunNotice() ? 'first-run' : null
+  );
+
   useEffect(() => {
     if (!isMainApp) return;
     void midiManager.init();
@@ -87,7 +95,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="h-screen w-screen flex flex-col bg-studio-bg text-slate-100 overflow-hidden">
-      <TopToolbar />
+      <TopToolbar onOpenNotice={() => setNoticeMode('info')} />
 
       <main className="flex-1 min-h-0 p-1.5 lg:p-3 grid grid-cols-12 gap-1.5 lg:gap-3">
         {/* Left: 2-Deck / 4-Deck Workspace */}
@@ -101,6 +109,13 @@ export const App: React.FC = () => {
           <MasterConsole />
         </div>
       </main>
+
+      <FirstRunNoticeModal
+        open={noticeMode !== null}
+        mode={noticeMode ?? 'info'}
+        onAccept={() => setNoticeMode(null)}
+        onClose={() => setNoticeMode(null)}
+      />
     </div>
   );
 };

@@ -288,5 +288,22 @@
     "simSwapOnAir": "切换 On-Air",
     "simHint": "无需实体 CDJ，可本地模拟双机切歌、On-Air 红圈、3秒 Now Playing 字幕、Beat Grid 节拍特效与 Shazam 自动暂停。",
     "shazamTakeoverTitle": "Pro DJ Link 已接管（自动暂停后台识曲）"
+  },
+  "notice": {
+    "toolbarBtn": "使用声明与协议",
+    "title": "欢迎使用 GUGUGAGAVJ / ググガガVJ",
+    "subtitle": "首次启动请阅读以下声明与开源协议",
+    "infoSubtitle": "永久免费非商用声明、免责条款与开源组件致谢",
+    "licenseBadge": "PolyForm Noncommercial 1.0.0",
+    "pledgeTitle": "1. 永久免费・永不商用声明",
+    "pledgeBody": "本软件承诺永久免费、源码公开、永不商用、永不收费，绝无试用期限、功能锁、水印或账号登录限制。欢迎用于个人学习、非商用二次开发（须保留原作者版权声明与协议）及 Club / Anikura 等现场 VJ 演出。未经作者书面许可，严禁任何形式的商业售卖、付费分发或集成至商用产品。",
+    "disclaimerTitle": "2. 版权与第三方平台免责声明",
+    "disclaimerBody": "本软件仅为通用本地视频混音与舞台视觉工具，不托管、不分发任何音视频内容。任何第三方链接／外部工具功能仅供用户播放自有或已获合法授权的素材，用户须自行遵守所在国家／地区的著作权法及第三方平台服务条款，由此产生的责任由使用者自行承担。文中提及的 YouTube、Bilibili、Shazam、Pioneer DJ / Pro DJ Link、KORG、AKAI、Numark 等商标均归各自权利人所有，本项目为独立非官方项目，与其无任何隶属或合作关系。",
+    "creditsTitle": "3. 开源组件致谢",
+    "creditsBody": "本项目基于以下优秀开源项目构建，谨致以诚挚感谢：Electron (MIT)、React (MIT)、TypeScript (Apache-2.0)、Vite (MIT)、Zustand (MIT)、i18next (MIT)、Lucide Icons (ISC)、hls.js (Apache-2.0)、prolink-connect (MIT)、ShazamIO (MIT)、FFmpeg / ffmpeg-static (LGPL/GPL)、nwjs-ffmpeg-prebuilt、yt-dlp (Unlicense)、PyInstaller。完整版本与协议清单见安装包内的 THIRD_PARTY_NOTICES.md 与 LICENSE。",
+    "agreeCheckbox": "我已阅读并理解上述声明，同意在合法合规的前提下使用本软件",
+    "agreeBtn": "同意并开始使用",
+    "quitBtn": "退出软件",
+    "closeBtn": "关闭"
   }
 }
