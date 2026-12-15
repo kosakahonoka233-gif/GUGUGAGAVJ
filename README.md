@@ -311,3 +311,12 @@ npm run build:electron # Windows パッケージ作成 / 打包桌面版
 
 - 🇯🇵 **非商用であればソースコードの閲覧・改変・フォーク・再配布が可能**です（著作権表示とライセンスの保持が必須）。クラブ・アニクラ等の VJ 現場でのツール利用も無料です。**ソフト本体や改変版の販売・有料配布・商用製品への組み込みは禁止**です。詳細は [LICENSE](./LICENSE) をご確認ください。
 - 🇨🇳 **非商业用途下可自由阅读、修改、Fork 及分享衍生代码**（须保留原作者版权声明与本协议），并允许在 Club / Anikura 等现场 VJ 演出中免费使用；**严禁任何形式的商业化售卖、付费分发或集成到商业软件中**。完整条款见 [LICENSE](./LICENSE)。
+
+---
+
+## 免責事項 / 免责声明 / Disclaimer
+
+> [!NOTE]
+> - 🇯🇵 **本ソフトウェアは汎用的なローカル動画ミキシング・ステージビジュアル演出ツールであり、いかなる映像・音声コンテンツもホスティングまたは配布していません。** サードパーティ URL 読込や外部ツール連携機能は、利用者ご自身が権利を保有する素材、または適法な許諾を得た素材の再生のみを目的としています。利用にあたっては、居住国・地域の著作権法および各サードパーティプラットフォームの利用規約を遵守するものとし、本ソフトウェアの利用によって生じた一切の責任は利用者ご本人が負うものとします。
+> - 🇨🇳 **本软件仅为通用本地视频混音与舞台视觉工具，不托管、不分发任何音视频内容。** 任何第三方链接／外部工具功能仅供用户播放自有或已获合法授权的素材，用户须自行遵守所在国家／地区的著作权法及第三方平台服务条款，由此产生的责任由使用者自行承担。
+> - 🇬🇧 **This software is solely a general-purpose local video mixing and stage visual tool; it does not host or distribute any audio or video content.** Any third-party URL loading or external tool integration is intended strictly for playing media that you own or have lawful authorization to use. Users are solely responsible for complying with applicable copyright laws and third-party platform Terms of Service in their jurisdiction, and assume full responsibility for any consequences arising from their use.
