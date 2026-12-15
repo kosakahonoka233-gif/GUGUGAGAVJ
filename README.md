@@ -292,3 +292,12 @@ npm run build:electron # Windows パッケージ作成 / 打包桌面版
 ```
 
 > フル版パッケージ作成時は `bin/yt-dlp.exe`、`bin/shazam_recognize.exe`、`build/ffmpeg-win-x64/ffmpeg.dll` をローカル配置してください。詳細な変更履歴は [CHANGELOG.md](./CHANGELOG.md) にまとめています。
+
+---
+
+## ライセンス・著作権 / 版权声明 / License
+
+**Copyright © 2026 GUGUGAGAVJ (`kosakahonoka233-gif`). All Rights Reserved.**
+
+- 🇯🇵 公式リリースのアプリ本体は**個人利用・VJ 現場で無料**でお使いいただけます。ソースコードは学習・確認目的で公開しており、著作権者の書面許可なく**ソースコードやビルド済みバイナリの複製・改変・再配布・商用利用は禁止**です。詳細は [LICENSE](./LICENSE) をご確認ください。
+- 🇨🇳 官方 Release 发布的成品软件**可供个人与现场 VJ 免费使用**；本仓库公开源码仅供学习查阅，未经作者书面许可，**禁止复制、修改、二次打包分发或用于商业用途**。完整条款见 [LICENSE](./LICENSE)。

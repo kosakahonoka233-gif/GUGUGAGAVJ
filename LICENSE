@@ -1,0 +1,73 @@
+Copyright (c) 2026 GUGUGAGAVJ (kosakahonoka233-gif)
+All Rights Reserved.
+
+================================================================================
+ENGLISH — SOURCE-AVAILABLE / ALL RIGHTS RESERVED
+================================================================================
+
+This repository makes the source code of GUGUGAGAVJ (ググガガVJ) publicly
+visible strictly for reference, transparency, and personal learning.
+This is NOT an open-source license.
+
+Permitted:
+  1. You may download and use official releases of GUGUGAGAVJ free of charge
+     for personal use and live VJ/DJ performances.
+  2. You may view the source code for personal study and submit bug reports,
+     feature suggestions, or pull requests to the official repository:
+     https://github.com/kosakahonoka233-gif/GUGUGAGAVJ
+
+Prohibited (without prior written permission from the copyright holder):
+  1. Copying, modifying, adapting, or creating derivative works from the
+     source code, shaders, icons, UI assets, or documentation.
+  2. Redistributing, mirroring, repackaging, or republishing the source code
+     or compiled binaries on any platform, whether free or paid.
+  3. Any commercial use, sale, paid licensing, or bundling of this software
+     or any portion of its code/assets into another product or service.
+  4. Removing or altering copyright notices, branding, or authorship credits.
+
+Disclaimer:
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+  DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.
+
+Third-Party Components:
+  Third-party libraries and external tools referenced or bundled with this
+  application remain subject to their respective licenses.
+
+================================================================================
+日本語 — 著作権および利用条件（All Rights Reserved）
+================================================================================
+
+本リポジトリは「ググガガVJ / GUGUGAGAVJ」のソースコードを学習・透明性確認の
+目的で公開していますが、オープンソースライセンスではありません。すべての権利は
+著作権者（kosakahonoka233-gif）に帰属します。
+
+許可されること：
+  ・公式 GitHub Releases から配布されるバイナリを、個人利用およびクラブ・
+    アニクラ等の現場 VJ パフォーマンスで無料利用すること。
+  ・ソースコードを個人の学習目的で閲覧すること、および公式リポジトリへ
+    Issue や Pull Request を送ること。
+
+事前書面許可なく禁止されること：
+  ・ソースコード、シェーダー、アイコン、ドキュメント等の無断複製・改変・
+    二次創作物の公開。
+  ・無償・有償を問わず、ソースコードやビルド済みバイナリの再配布・再パッケージ。
+  ・商用利用、販売、有料サービスや他製品への組み込み。
+  ・著作権表示や作者表記の削除・改ざん。
+
+================================================================================
+简体中文 — 版权与许可声明（保留所有权利 / All Rights Reserved）
+================================================================================
+
+本仓库公开「GUGUGAGAVJ / ググガガVJ」源代码仅供透明查阅与个人学习，
+不构成开源许可，作者（kosakahonoka233-gif）保留所有权利。
+
+允许行为：
+  ・免费下载官方 GitHub Releases 发布的成品程序，用于个人学习及现场 VJ 演出。
+  ・出于个人学习目的阅读源码，以及向本官方仓库提交 Issue 或 Pull Request。
+
+未经版权方事先书面许可，严禁以下行为：
+  ・复制、修改、改编本项目的源代码、Shader、图标、界面素材或文档并公开发布。
+  ・以免费或收费形式二次打包、搬运、镜像或重新分发源码及编译产物。
+  ・任何形式的商业使用、售卖、付费授权，或将本软件代码/素材集成至其他产品。
+  ・删除、隐藏或篡改版权声明与原作者署名。
