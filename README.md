@@ -15,6 +15,9 @@
     <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/stargazers">
       <img src="https://img.shields.io/github/stars/kosakahonoka233-gif/GUGUGAGAVJ?style=flat-square&color=f59e0b&label=Stars" alt="GitHub Stars" />
     </a>
+    <a href="./LICENSE">
+      <img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-7c3aed?style=flat-square" alt="PolyForm Noncommercial 1.0.0" />
+    </a>
   </p>
   <p>
     <a href="#日本語"><strong>日本語</strong></a> ·
@@ -26,6 +29,13 @@
     <code>Electron 33</code> · <code>React 18</code> · <code>TypeScript</code> · <code>WebGL 2.0 (GLSL ES 3.00)</code> · <code>Web Audio API</code> · <code>Web MIDI</code> · <code>Pro DJ Link</code> · <code>ShazamIO</code>
   </p>
 </div>
+
+> [!IMPORTANT]
+> **永久無料公開・永続非商用宣言 ｜ 永久免费开源・永不商用声明 ｜ Free Forever & Non-Commercial Pledge**
+>
+> - 🇯🇵 **「ググガガVJ / GUGUGAGAVJ」は永久無料・ソース公開プロジェクトであり、今後も一切商用化・有料化しません。** 体験期限・機能制限・透かし・アカウント登録・課金要素は一切ありません。アニクラやクラブ現場の VJ の皆さまに、ずっと無料で安心して使っていただけます。また、本プロジェクトのコードやビルド済みアプリを第三者が販売・有料配布・商用製品へ組み込むことも禁止しています（[PolyForm Noncommercial 1.0.0](./LICENSE)）。
+> - 🇨🇳 **「GUGUGAGAVJ / ググガガVJ」承诺永久免费开源、永不商用、永不收费。** 绝无试用期限、功能锁、水印、账号登录或任何付费墙，欢迎所有 VJ 爱好者免费使用、学习、修改与非商用分享；同时严禁任何个人或机构将本项目代码或安装包用于商业售卖、付费分发或集成至商用产品（详见 [LICENSE](./LICENSE)）。
+> - 🇬🇧 **GUGUGAGAVJ is permanently free, source-open, and will never be commercialized.** No trials, no paywalls, no watermarks, no subscriptions — ever. Free for personal study, non-commercial forks, and live VJ/DJ performances; commercial resale or integration into paid products is strictly prohibited under [PolyForm Noncommercial 1.0.0](./LICENSE).
 
 ---
 
