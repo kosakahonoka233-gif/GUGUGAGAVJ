@@ -1,6 +1,6 @@
 appId: studio.gugugagavj.desktop
 productName: GUGUGAGAVJ
-copyright: Copyright © 2026 GUGUGAGAVJ
+copyright: Copyright (c) 2026 GUGUGAGAVJ
 
 directories:
   output: release
@@ -18,7 +18,7 @@ files:
 asarUnpack:
   - node_modules/ffmpeg-static/**/*
 
-# Bundle standalone yt-dlp & Shazam binaries without dev caches
+# Bundle standalone yt-dlp, Shazam binaries, and legal notices without dev caches
 extraResources:
   - from: bin
     to: bin
@@ -27,6 +27,10 @@ extraResources:
       - '!**/__pycache__/**'
       - '!**/*.pyc'
       - '!**/*.spec'
+  - from: LICENSE
+    to: LICENSE
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
 
 win:
   icon: build/icon.ico

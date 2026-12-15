@@ -57,7 +57,7 @@
 #### 2. ローカル動画＆YouTube・Bilibili URL をそのまま再生
 - **主要フォーマットを幅広くサポート**：MP4 / WebM / M4V は Chromium のハードウェアデコードで軽快に再生。MKV / AVI / MOV / FLV / TS も内蔵 FFmpeg でリアルタイムに再コンテナ化されるため、ドロップするだけでそのまま再生できます。
 - **YouTube / Bilibili を URL から直接デッキへ**：
-  - 空欄のまま「読込」を押すとクリップボードの URL を自動で読み取ります。1080p H.264 + AAC を優先取得し、Bilibili のリファラ制限にも自動対応。
+  - 空欄のまま「読込」を押すとクリップボードの URL を自動で読み取ります。1080p H.264 + AAC を優先取得し、YouTube / Bilibili 動画の再生に対応。
   - 再生開始後に裏で SSD へ無劣化キャッシュ＆回線瞬断時の自動リカバリを行うため、クラブ現場でのループやシークでも映像が途切れにくくなっています。
   - **Cookies 設定パネル**：Firefox からのワンクリック同期、Chrome / Edge の `cookies.txt` インポート・貼り付け、アプリ内ログインに対応。
   - **バックグラウンド Web キャプチャ**：直リンクで開けない生配信ページなどを取り込みたいときの予備ルートも備えています。
@@ -97,12 +97,12 @@
 ### ダウンロード＆インストール
 
 #### Windows 64-bit（インストール不要版）
-Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.1.2_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
+Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.2.0_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4 対応）
 
 > **なぜ「ターミナル1行コマンド」または「Homebrew」でのインストールを推奨しているのか？**
-> 本ソフトは無料の個人開発・オープンソースアプリであり、年額 \$99 の Apple Developer Program 公証（Notarization）を取得していません。macOS の仕様上、Safari や Chrome などのブラウザから `.dmg` を直接ダウンロードすると自動的に隔離属性（`com.apple.quarantine`）が付与され、初回起動時に「開発元を確認できないため開けません／壊れています」と表示されます。
+> 本ソフトは無料の個人開発・ソース公開アプリであり、年額 $99 の Apple Developer Program 公証（Notarization）を取得していません。macOS の仕様上、Safari や Chrome などのブラウザから `.dmg` を直接ダウンロードすると自動的に隔離属性（`com.apple.quarantine`）が付与され、初回起動時に「開発元を確認できないため開けません／壊れています」と表示されます。
 > **ターミナル（`curl`）や Homebrew 経由でインストールすると隔離属性が付かないため、インストール後は「アプリケーション」フォルダからダブルクリックするだけでそのまま起動できます。**
 
 **方法 1：1行コマンドで自動インストール（いちばん簡単・おすすめ）**
@@ -120,7 +120,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方法 3：`.dmg` をブラウザから手動ダウンロードする場合**
-1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.1.2-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
+1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.2.0-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
 2. 初回起動時に警告が出た場合は、ターミナルで以下の1行を実行してください（次回以降はダブルクリックで起動できます）：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -146,12 +146,12 @@ brew install --cask --no-quarantine gugugagavj
 ### 下载与安装（Windows & macOS）
 
 #### Windows 64-bit（绿色免安装）
-无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.1.2_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
+无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.2.0_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4）
 
 > **为什么推荐 Mac 用户用「一行命令」或「Homebrew」安装？**
-> 本软件为免费开源项目，未购买 \$99/年 的 Apple Developer 苹果官方公证证书。根据 macOS 安全机制，凡是通过浏览器 / 微信直接下载的 `.dmg`，系统会自动打上隔离标签（`com.apple.quarantine`），双击时会弹出“无法验证开发者 / 应用已损坏”。
+> 本软件为永久免费的非商用源码公开项目，未购买 $99/年 的 Apple Developer 苹果官方公证证书。根据 macOS 安全机制，凡是通过浏览器 / 微信直接下载的 `.dmg`，系统会自动打上隔离标签（`com.apple.quarantine`），双击时会弹出“无法验证开发者 / 应用已损坏”。
 > **通过终端 `curl` 或 Homebrew 下载安装不会触发浏览器隔离标签，装完后即可在「应用程序」里直接双击打开、零弹窗报错。**
 
 **方式 1：一行命令自动安装（最省事 · 推荐）**
@@ -169,7 +169,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方式 3：浏览器手动下载 `.dmg`**
-1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.1.2-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
+1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.2.0-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
 2. 首次打开若被系统拦截，在终端执行一次以下命令即可永久放行：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -309,8 +309,8 @@ npm run build:electron # Windows パッケージ作成 / 打包桌面版
 
 **PolyForm Noncommercial License 1.0.0**（非商用ライセンス / 非商业开源许可）— Copyright © 2026 GUGUGAGAVJ (`kosakahonoka233-gif`)
 
-- 🇯🇵 **非商用であればソースコードの閲覧・改変・フォーク・再配布が可能**です（著作権表示とライセンスの保持が必須）。クラブ・アニクラ等の VJ 現場でのツール利用も無料です。**ソフト本体や改変版の販売・有料配布・商用製品への組み込みは禁止**です。詳細は [LICENSE](./LICENSE) をご確認ください。
-- 🇨🇳 **非商业用途下可自由阅读、修改、Fork 及分享衍生代码**（须保留原作者版权声明与本协议），并允许在 Club / Anikura 等现场 VJ 演出中免费使用；**严禁任何形式的商业化售卖、付费分发或集成到商业软件中**。完整条款见 [LICENSE](./LICENSE)。
+- 🇯🇵 **非商用であればソースコードの閲覧・改変・フォーク・再配布が可能**です（著作権表示とライセンスの保持が必須）。クラブ・アニクラ等の VJ 現場でのツール利用も無料です。**ソフト本体や改変版の販売・有料配布・商用製品への組み込みは禁止**です。バグ報告や新機能の **Pull Request（PR）も大歓迎**です（マージされたコントリビューションは本プロジェクトと同一の `PolyForm Noncommercial 1.0.0` 永久無料・非商用ライセンスに同意したものとみなします）。詳細は [LICENSE](./LICENSE) をご確認ください。
+- 🇨🇳 **非商业用途下可自由阅读、修改、Fork 及分享衍生代码**（须保留原作者版权声明与本协议），并允许在 Club / Anikura 等现场 VJ 演出中免费使用；**严禁任何形式的商业化售卖、付费分发或集成到商业软件中**。非常欢迎提交 Issue 与 **Pull Request（PR）** 共同完善功能（所有合入的贡献均默认遵循本项目 `PolyForm Noncommercial 1.0.0` 永久免费非商用协议）。完整条款见 [LICENSE](./LICENSE)。
 
 ---
 
