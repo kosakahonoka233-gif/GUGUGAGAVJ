@@ -1,7 +1,7 @@
 cask "gugugagavj" do
   arch arm: "arm64"
 
-  version "1.2.0"
+  version "1.2.1"
   sha256 :no_check
 
   url "https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/download/v#{version}/GUGUGAGAVJ-#{version}-#{arch}-mac.zip"

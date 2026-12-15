@@ -23,7 +23,7 @@
     <a href="#日本語"><strong>日本語</strong></a> ·
     <a href="#中文说明"><strong>简体中文</strong></a> ·
     <a href="#更新履歴--版本更新日志"><strong>更新履歴 / Changelog</strong></a> ·
-    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.2.0)</strong></a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.2.1)</strong></a>
   </p>
   <p>
     <code>Electron 33</code> · <code>React 18</code> · <code>TypeScript</code> · <code>WebGL 2.0 (GLSL ES 3.00)</code> · <code>Web Audio API</code> · <code>Web MIDI</code> · <code>Pro DJ Link</code> · <code>ShazamIO</code>
@@ -97,7 +97,7 @@
 ### ダウンロード＆インストール
 
 #### Windows 64-bit（インストール不要版）
-Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.2.0_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
+Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.2.1_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4 対応）
 
@@ -120,7 +120,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方法 3：`.dmg` をブラウザから手動ダウンロードする場合**
-1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.2.0-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
+1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.2.1-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
 2. 初回起動時に警告が出た場合は、ターミナルで以下の1行を実行してください（次回以降はダブルクリックで起動できます）：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -146,7 +146,7 @@ brew install --cask --no-quarantine gugugagavj
 ### 下载与安装（Windows & macOS）
 
 #### Windows 64-bit（绿色免安装）
-无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.2.0_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
+无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.2.1_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4）
 
@@ -169,7 +169,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方式 3：浏览器手动下载 `.dmg`**
-1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.2.0-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
+1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.2.1-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
 2. 首次打开若被系统拦截，在终端执行一次以下命令即可永久放行：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -182,6 +182,18 @@ brew install --cask --no-quarantine gugugagavj
 
 <a id="更新履歴--版本更新日志"></a>
 ## 更新履歴 / 版本更新日志
+
+### [v1.2.1] - 2026-12-16
+
+#### 日本語
+- **初回起動時の利用声明・ライセンス同意モーダル＆トップバー `ⓘ` ボタンを追加**：初回起動時に永久無料・非商用宣言（`PolyForm Noncommercial 1.0.0`）、免責事項・商標表記、オープンソース謝辞を表示（モーダル内 3 言語切替対応、同意後は自動スキップ）。
+- **ライセンス・オープンソース謝辞の正式整備**：`LICENSE`（PolyForm Noncommercial 1.0.0）および全 25 件のオープンソース致謝をまとめた `THIRD_PARTY_NOTICES.md` を追加し、Win / Mac 配布パッケージへ自動同梱。
+
+#### 简体中文
+- **新增首次启动三语声明弹窗与顶栏 `ⓘ` 回看按钮**：首次打开展示永久免费非商用宣言（`PolyForm Noncommercial 1.0.0`）、版权与第三方条款免责声明、商标非官方声明及开源致谢（支持弹窗内切换三语，同意一次后不再重复弹出）。
+- **正式完善协议与安装包随附文件**：补齐 `LICENSE` 与涵盖全部 25 个开源组件的 `THIRD_PARTY_NOTICES.md`，并在 Windows / macOS 安装包中自动随附。
+
+---
 
 ### [v1.2.0] - 2026-12-15
 
