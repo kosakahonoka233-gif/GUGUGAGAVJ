@@ -1737,6 +1737,10 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
                 className="h-6 lg:h-7 px-1 lg:px-1.5 rounded bg-studio-surface border border-studio-border text-[10px] lg:text-[11px] font-mono text-slate-200 focus:outline-none focus:border-neon-cyan/60"
                 title={t('deck.speed')}
               >
+                {/* OSC tempo and drift correction can fall between manual presets. */}
+                {!PLAYBACK_RATES.includes(deck.playbackRate) && (
+                  <option value={deck.playbackRate}>{deck.playbackRate.toFixed(2)}x</option>
+                )}
                 {PLAYBACK_RATES.map((rate) => (
                   <option key={rate} value={rate}>
                     {rate.toFixed(2).replace(/\.00$/, '.0')}x

@@ -68,6 +68,10 @@ async function test() {
   const b = videos + '[1]';
   await until(a + '.readyState >= 2 && ' + b + '.readyState >= 2 && Math.abs(' + a + '.currentTime-4)<0.1 && ' + a + '.paused', 'two paused clips, local assignment, +1 s offset');
   assert.equal(await js(a + '.playbackRate'), 1.05);
+  const speed = 'document.querySelector("main select[title=Rate]")';
+  assert.equal(await js(speed + '?.selectedOptions[0].textContent'), '1.05x');
+  assert.equal(await js('Number(' + speed + '.value)'), await js(a + '.playbackRate'));
+  console.log('PASS displayed rate follows non-preset djay tempo');
   await until('document.querySelectorAll("button[title=Mute] svg.lucide-volume-x").length >= 2', 'both decks muted');
   const fader = 'Number(document.querySelector(".vj-crossfader").value)';
   // Force a real decoder-readiness gap after program has drawn A, then
