@@ -44,6 +44,8 @@ async function test() {
     throw new Error(name + ': ' + await js('document.querySelector("[role=dialog]")?.innerText || document.body.innerText.slice(0,500)'));
   };
   await until('!!document.querySelector("header")', 'main window');
+  // The test profile represents a returning user. Never change the real profile.
+  await js('localStorage.setItem("gugugaga-vj-notice-accepted-v1","1")');
   await js('localStorage.setItem("lumina-vj-locale","en-US");localStorage.setItem("djay-osc-v1",' + JSON.stringify(JSON.stringify(prefs)) + ')');
   const loaded = once(w.webContents, 'did-finish-load');
   w.reload();
@@ -99,6 +101,20 @@ async function test() {
   await until('document.body.innerText.includes("C ↔ D")', 'third deck reaches program');
   send(msg(3,'song/loaded',0));
   await until('!' + includes('No saved match'), 'unload and cancel');
+  // A one-click import from the 1.3 Local Clip Matcher is a manual override.
+  // The user's clip should keep playing despite OSC telling A to stay paused.
+  const created = once(app, 'browser-window-created');
+  await js('window.luminaAPI.toggleClipMatchWindow()');
+  const [, matcher] = await created;
+  if (matcher.webContents.isLoading()) await once(matcher.webContents, 'did-finish-load');
+  assert.equal(await matcher.webContents.executeJavaScript('location.hash'), '#clipmatch');
+  const manual = path.join(profile, 'manual.webm');
+  fs.copyFileSync(clip, manual);
+  await matcher.webContents.executeJavaScript('window.luminaAPI.sendLocalClipToDeck("A",' + JSON.stringify(manual) + ')');
+  await until(includes('Manual override · manual.webm') + ' && !' + a + '.paused', 'Clip Matcher overrides a paused OSC deck');
+  matcher.close();
+  send(msg(1,'playback/time',4));
+  await until(includes('4.0s') + ' && ' + includes('Manual override') + ' && !' + a + '.paused', 'manual import survives the next OSC update');
   if (process.env.DJAY_TEST_ONLINE === '1') {
     await js('document.querySelector("[role=dialog] input[type=checkbox]").click()');
     send(...track(2, 'アイドル', 0, 1), msg(2, 'song/artist', 'YOASOBI'));

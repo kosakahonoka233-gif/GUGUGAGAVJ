@@ -63,6 +63,11 @@ const active = (id: DeckId, slot: Slot) =>
   frame.decks[id].revision === slot.revision && performance.now() - lastSignal < 3000;
 
 function publish() {
+  // The detached Clip Matcher can replace a deck more than once while its
+  // current djay track stays loaded. Always display the active local clip.
+  for (const id of ids) {
+    if (slots[id].stage === 'manual') slots[id].label = useVJStore.getState().decks[id].sourceLabel;
+  }
   useDjay.setState({ frame, slots: { ...slots } });
   lastRender = performance.now();
 }
@@ -219,7 +224,14 @@ function follow(now: number) {
         useVJStore.getState().updateDeck(id, { isPlaying: false });
       }
       slot = slots[id] = { ...idle(), key, revision: song.revision, started: now,
+        initialSource: useVJStore.getState().decks[id].sourceUrl,
         stage: key ? 'pending' : 'idle' };
+    }
+    // Honor a manual load even during the brief OSC metadata collection window.
+    if ((slot.stage === 'pending' || slot.stage === 'miss') &&
+        (slot.source ?? slot.initialSource) !== useVJStore.getState().decks[id].sourceUrl) {
+      slot.stage = 'manual';
+      slot.retryAt = undefined;
     }
     if (slot.retryAt && now >= slot.retryAt) {
       // One bounded retry for a transient provider failure. Stop if the user
@@ -227,6 +239,7 @@ function follow(now: number) {
       slot.retryAt = undefined;
       if ((slot.source ?? slot.initialSource) === useVJStore.getState().decks[id].sourceUrl) {
         slot = slots[id] = { ...idle(), key, revision: song.revision, started: now,
+          initialSource: useVJStore.getState().decks[id].sourceUrl,
           stage: 'pending', retried: true, failedChoice: slot.failedChoice };
       }
     }
