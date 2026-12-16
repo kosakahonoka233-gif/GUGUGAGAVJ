@@ -28,6 +28,7 @@ interface Slot {
   retryAt?: number;
   lastSeek: number;
   lastTarget?: number;
+  targetChangedAt?: number;
   reposition?: boolean;
   started: number;
 }
@@ -104,6 +105,7 @@ function sync(id: DeckId, slot: Slot, now: number) {
   // Track djay even while the decoder is busy. Time spent buffering is not
   // a cue jump, but a real scrub during buffering must still be applied.
   if (target !== null) {
+    if (slot.lastTarget !== target) slot.targetChangedAt = now;
     if (slot.lastTarget === undefined || Math.abs(target - slot.lastTarget) > 0.75) slot.reposition = true;
     slot.lastTarget = target;
   }
@@ -114,7 +116,8 @@ function sync(id: DeckId, slot: Slot, now: number) {
     for (let i = 0; !server && !buffered && i < element.buffered.length; i++) {
       buffered = element.buffered.start(i) <= target && element.buffered.end(i) >= target + 0.25;
     }
-    const plan = correction(target - clock.time(), playing, server, buffered, !!slot.reposition, now - slot.lastSeek);
+    const plan = correction(target - clock.time(), playing, server, buffered, !!slot.reposition,
+      now - slot.lastSeek, now - (slot.targetChangedAt ?? now));
     if (now - slot.lastSeek >= 300) slot.reposition = false;
     if (plan.seek) {
       clock.seek(target);

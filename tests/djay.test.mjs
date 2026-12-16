@@ -21,6 +21,11 @@ test('stream drift converges without repeated FFmpeg restarts', () => {
   assert.equal(correction(1.6, false, true, false, false, 5000).seek, true);
   assert.equal(correction(10, true, true, false, true, 5000).seek, true);
   assert.equal(correction(10, true, true, false, true, 100).seek, false);
+  assert.equal(correction(10, true, true, false, false, 7900).seek, false);
+  assert.equal(correction(10, true, true, false, false, 8000).seek, true);
+  assert.equal(correction(5, false, true, false, true, 2000, 100).seek, false);
+  assert.equal(correction(5, false, true, false, true, 800, 500).seek, false);
+  assert.equal(correction(5, false, true, false, true, 2000, 500).seek, true);
   assert.deepEqual(correction(0.03, true, false, true, false, 5000), {seek:false,speed:1});
 });
 
