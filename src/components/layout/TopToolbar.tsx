@@ -23,7 +23,6 @@ import { trackSenseManager } from '../../engine/TrackSenseManager';
 import { AudioRoutingPopover } from './AudioRoutingPopover';
 import { StreamAuthPopover } from './StreamAuthPopover';
 import { MidiPopover } from './MidiPopover';
-import { DjayPanel } from './DjayPanel';
 import { ProLinkPopover } from './ProLinkPopover';
 import type { DisplayInfo } from '../../../electron/preload';
 import type { OutputSource, SupportedLocale } from '../../types/vj';
@@ -166,16 +165,16 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           alt="GUGUGAGAVJ"
           className="w-6 h-6 lg:w-7 lg:h-7 rounded-lg object-cover shadow-neon-cyan border border-studio-border shrink-0"
         />
-        <div className="hidden min-[1400px]:flex flex-col justify-center leading-tight">
+        <div className="flex flex-col justify-center leading-tight">
           <div className="flex items-center gap-1.5 whitespace-nowrap">
             <span className="font-bold tracking-wide text-xs lg:text-sm text-white whitespace-nowrap">
               {t('app.title')}
             </span>
-            <span className="hidden min-[1920px]:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border text-neon-cyan whitespace-nowrap shrink-0">
+            <span className="hidden lg:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border text-neon-cyan whitespace-nowrap shrink-0">
               {t('app.phaseBadge')}
             </span>
           </div>
-          <span className="hidden min-[1920px]:block text-[10px] text-slate-400 leading-none mt-0.5 whitespace-nowrap">
+          <span className="hidden 2xl:block text-[10px] text-slate-400 leading-none mt-0.5 whitespace-nowrap">
             {t('app.subtitle')}
           </span>
         </div>
@@ -233,7 +232,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           ) : (
             <Leaf className="w-3.5 h-3.5 shrink-0" />
           )}
-          <span className="hidden min-[1400px]:inline">
+          <span className="hidden lg:inline">
             {master.qualityPreset === 'performance'
               ? t('toolbar.qualityPerformance')
               : t('toolbar.qualityEco')}
@@ -243,8 +242,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
         {/* Live Performance Telemetry HUD (FPS / CPU / RAM) - isolated so TopToolbar never re-renders on FPS ticks */}
         <TelemetryHud />
 
-        {/* DJ transport and mixing inputs */}
-        <DjayPanel />
+        {/* Pioneer DJ / AlphaTheta Pro DJ Link (+ djay Pro OSC dropdown) */}
         <ProLinkPopover />
 
         {/* Floating Anisong Shazam Trigger (manual launch only) */}
@@ -259,7 +257,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           title={t('shazam.windowTitle')}
         >
           <Disc3 className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden xl:inline">{t('shazam.toolbarBtn')}</span>
+          <span>{t('shazam.toolbarBtn')}</span>
         </button>
 
         {/* Local Clip Matcher Detached Window Toggle (Default OFF, Zero-Overhead when Closed) */}
@@ -274,12 +272,12 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           title={t('clipMatcher.toolbarTooltip')}
         >
           <FolderSearch className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden min-[1920px]:inline">
+          <span className="hidden 2xl:inline">
             {clipMatchOpen
               ? t('clipMatcher.toolbarOn')
               : t('clipMatcher.toolbarOff')}
           </span>
-          <span className="hidden min-[1160px]:inline min-[1920px]:hidden">
+          <span className="2xl:hidden">
             {clipMatchOpen ? 'Clip ON' : 'Clip'}
           </span>
         </button>
@@ -310,7 +308,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
             }
           >
             <MonitorUp className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden min-[1160px]:inline">
+            <span>
               {master.outputWindowOpen
                 ? t('toolbar.projectorOpen')
                 : t('toolbar.projectorClosed')}

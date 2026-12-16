@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Network,
@@ -16,11 +16,14 @@ import {
   Music2,
   PlugZap,
   Unplug,
+  ChevronDown,
 } from 'lucide-react';
 import {
   trackSenseManager,
   useTrackSense,
 } from '../../engine/TrackSenseManager';
+import { useDjay } from '../../djay/automation';
+import { DjayDialog } from './DjayPanel';
 import type { ProLinkDeckState } from '../../../electron/preload';
 
 const VCDJ_SLOTS: (number | 'auto')[] = ['auto', 5, 6, 4, 3, 2, 1, 7];
@@ -29,14 +32,30 @@ const DEMO_BPMS = [128, 145, 172];
 export const ProLinkPopover: React.FC = () => {
   const { t } = useTranslation();
   const ts = useTrackSense();
+  const djayStatus = useDjay((s) => s.status);
   const [open, setOpen] = useState(false);
+  const [linkMenuOpen, setLinkMenuOpen] = useState(false);
+  const [djayOpen, setDjayOpen] = useState(false);
   const [includeVirtual, setIncludeVirtual] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const status = ts.prolink.status;
   const isLive = status === 'connected' || status === 'simulated';
   const isListening = status === 'online' || status === 'connecting';
   const isOn = isLive || isListening;
+  const djayActive = djayStatus !== 'off';
+
+  useEffect(() => {
+    if (!linkMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setLinkMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [linkMenuOpen]);
 
   useEffect(() => {
     if (open) {
@@ -98,6 +117,10 @@ export const ProLinkPopover: React.FC = () => {
     ? 'bg-neon-cyan/20 border-neon-cyan text-neon-cyan'
     : status === 'error'
     ? 'bg-red-950/60 border-red-500/60 text-red-300'
+    : djayStatus === 'live'
+    ? 'bg-neon-emerald/20 border-neon-emerald text-neon-emerald'
+    : djayActive
+    ? 'bg-neon-amber/15 border-neon-amber/70 text-neon-amber'
     : 'bg-studio-surface border-studio-border text-slate-300 hover:border-neon-cyan/50 hover:text-neon-cyan';
 
   const dotStyle = isLive
@@ -108,6 +131,10 @@ export const ProLinkPopover: React.FC = () => {
     ? 'bg-neon-cyan animate-pulse'
     : status === 'error'
     ? 'bg-red-400'
+    : djayStatus === 'live'
+    ? 'bg-neon-emerald'
+    : djayActive
+    ? 'bg-neon-amber animate-pulse'
     : 'bg-slate-500';
 
   const badgeText =
@@ -115,15 +142,20 @@ export const ProLinkPopover: React.FC = () => {
       ? 'LINK: SIM'
       : isOn
       ? 'LINK: ON'
+      : djayActive
+      ? 'LINK: djay'
       : 'LINK: OFF';
 
   return (
-    <div className="relative shrink-0">
-      {/* Compact [LINK: ON/OFF] Top Toolbar Badge */}
+    <div ref={containerRef} className="relative flex items-center shrink-0">
+      {/* Compact [LINK: ON/OFF | v] Split Button (Pro DJ Link + djay Pro OSC dropdown) */}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded text-[10px] lg:text-[11px] font-mono font-bold border transition-all whitespace-nowrap shrink-0 ${badgeStyle}`}
+        onClick={() => {
+          setLinkMenuOpen(false);
+          setOpen((v) => !v);
+        }}
+        className={`flex items-center gap-1 px-1.5 lg:px-2 py-1 rounded-l text-[10px] lg:text-[11px] font-mono font-bold border transition-all whitespace-nowrap shrink-0 ${badgeStyle}`}
         title={t('prolink.toolbarTooltip')}
       >
         <span className={`w-2 h-2 rounded-full shrink-0 ${dotStyle}`} />
@@ -134,6 +166,94 @@ export const ProLinkPopover: React.FC = () => {
           </span>
         )}
       </button>
+      <button
+        type="button"
+        data-djay-menu="true"
+        onClick={() => {
+          setOpen(false);
+          setLinkMenuOpen((v) => !v);
+        }}
+        className={`px-1 py-1 rounded-r border-y border-r text-[10px] lg:text-[11px] transition-colors shrink-0 ${
+          djayStatus === 'live'
+            ? 'bg-neon-emerald/15 border-neon-emerald text-neon-emerald'
+            : djayActive
+            ? 'bg-neon-amber/15 border-neon-amber/70 text-neon-amber'
+            : 'bg-studio-surface border-studio-border text-slate-400 hover:text-neon-cyan'
+        }`}
+        title={t('prolink.djLinkMenuTitle')}
+        aria-label={t('prolink.djLinkMenuTitle')}
+      >
+        <ChevronDown className="w-3.5 h-3.5" />
+      </button>
+
+      {linkMenuOpen && (
+        <div className="absolute right-0 top-10 z-50 w-60 bg-studio-panel border border-studio-border rounded-xl shadow-2xl p-1.5 space-y-1 text-slate-200">
+          <button
+            type="button"
+            onClick={() => {
+              setLinkMenuOpen(false);
+              setOpen(true);
+            }}
+            className="w-full px-2.5 py-2 rounded-lg bg-studio-bg/70 hover:bg-studio-surface border border-transparent hover:border-neon-cyan/40 flex items-center justify-between gap-2 text-left transition-colors"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Network className="w-3.5 h-3.5 text-neon-cyan shrink-0" />
+              <span className="text-xs font-semibold text-white truncate">
+                Pro DJ Link
+              </span>
+            </span>
+            <span
+              className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                isLive
+                  ? 'bg-neon-emerald/20 text-neon-emerald'
+                  : isListening
+                  ? 'bg-neon-cyan/20 text-neon-cyan'
+                  : 'bg-studio-surface text-slate-400'
+              }`}
+            >
+              {t(`prolink.status.${status}`)}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            title="djay Pro OSC"
+            onClick={() => {
+              setLinkMenuOpen(false);
+              setDjayOpen(true);
+            }}
+            className="w-full px-2.5 py-2 rounded-lg bg-studio-bg/70 hover:bg-studio-surface border border-transparent hover:border-neon-cyan/40 flex items-center justify-between gap-2 text-left transition-colors"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Radio
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  djayStatus === 'live'
+                    ? 'text-neon-emerald'
+                    : djayActive
+                    ? 'text-neon-amber'
+                    : 'text-neon-cyan'
+                }`}
+              />
+              <span className="text-xs font-semibold text-white truncate">
+                djay Pro (OSC)
+              </span>
+            </span>
+            <span
+              className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                djayStatus === 'live'
+                  ? 'bg-neon-emerald/20 text-neon-emerald'
+                  : djayActive
+                  ? 'bg-neon-amber/20 text-neon-amber'
+                  : 'bg-studio-surface text-slate-400'
+              }`}
+            >
+              {t(`djay.${djayStatus}`)}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {djayOpen && <DjayDialog close={() => setDjayOpen(false)} />}
 
       {open && (
         <div className="absolute right-0 top-10 z-50 w-[430px] max-w-[92vw] max-h-[82vh] overflow-y-auto bg-studio-panel border border-studio-border rounded-xl shadow-2xl p-3.5 space-y-3 text-slate-200">

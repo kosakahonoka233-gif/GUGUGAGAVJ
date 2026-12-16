@@ -80,6 +80,7 @@ interface CompositorUniforms {
   deckFxC: WebGLUniformLocation | null;
   crossfader: WebGLUniformLocation | null;
   xfadeDecks: WebGLUniformLocation | null;
+  extraDecks: WebGLUniformLocation | null;
   transitionType: WebGLUniformLocation | null;
   layoutMode: WebGLUniformLocation | null;
   splitPair: WebGLUniformLocation | null;
@@ -108,9 +109,12 @@ export class WebGLCompositor {
   private gl: WebGL2RenderingContext;
   private program: WebGLProgram;
   private postProgram: WebGLProgram;
-  private vao: WebGLVertexArrayObject;
-  private postVao: WebGLVertexArrayObject;
-  private vbo: WebGLBuffer;
+  private pendingShaders: WebGLShader[] = [];
+  private parallelCompileExt: { COMPLETION_STATUS_KHR: number } | null = null;
+  private programsReady = false;
+  private vao: WebGLVertexArrayObject | null = null;
+  private postVao: WebGLVertexArrayObject | null = null;
+  private vbo: WebGLBuffer | null = null;
   private textures: WebGLTexture[] = [];
 
   // Offscreen FBO for Pass 2 Master FX (only used when Master FX is active)
@@ -119,8 +123,8 @@ export class WebGLCompositor {
   private fboWidth = 0;
   private fboHeight = 0;
 
-  private uniforms: CompositorUniforms;
-  private postUniforms: PostUniforms;
+  private uniforms: CompositorUniforms | null = null;
+  private postUniforms: PostUniforms | null = null;
 
   // Reusable typed arrays (zero per-frame GC allocations)
   private hasTexArr = new Int32Array(4);
@@ -191,19 +195,19 @@ export class WebGLCompositor {
     // Transparent PNG uploads temporarily toggle it true only around `img` texImage2D calls.
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
 
-    this.program = this.createProgram(
+    // Kick off non-blocking parallel shader compilation so UI paints immediately with zero freeze
+    this.parallelCompileExt = gl.getExtension(
+      'KHR_parallel_shader_compile'
+    ) as { COMPLETION_STATUS_KHR: number } | null;
+
+    this.program = this.startProgramLink(
       COMPOSITOR_VERTEX_SHADER,
       COMPOSITOR_FRAGMENT_SHADER
     );
-    this.postProgram = this.createProgram(
+    this.postProgram = this.startProgramLink(
       POSTPROCESS_VERTEX_SHADER,
       MASTER_POST_FRAGMENT_SHADER
     );
-
-    const quad = this.createFullscreenQuads();
-    this.vbo = quad.vbo;
-    this.vao = quad.vao;
-    this.postVao = quad.postVao;
 
     for (let i = 0; i < 4; i++) {
       this.textures.push(this.createVideoTexture());
@@ -212,6 +216,73 @@ export class WebGLCompositor {
     const fboResources = this.createOffscreenFbo(canvas.width || 1280, canvas.height || 720);
     this.fbo = fboResources.fbo;
     this.fboTex = fboResources.tex;
+
+    this.canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    videoRegistry.ensureOffscreenListener();
+    videoRegistry.heldVideoSource = this.heldVideoSource;
+  }
+
+  private heldVideoSource = (id: DeckId) => this.lastUploadedVideoUrl[DECK_IDS.indexOf(id)];
+
+  private handleContextLost = (e: Event): void => {
+    e.preventDefault();
+    if (videoRegistry.heldVideoSource === this.heldVideoSource) videoRegistry.heldVideoSource = undefined;
+    this.stop();
+  };
+
+  private startShaderCompile(type: number, source: string): WebGLShader {
+    const shader = this.gl.createShader(type);
+    if (!shader) throw new Error('Failed to allocate WebGLShader');
+    this.gl.shaderSource(shader, source);
+    this.gl.compileShader(shader);
+    this.pendingShaders.push(shader);
+    return shader;
+  }
+
+  private startProgramLink(vsSource: string, fsSource: string): WebGLProgram {
+    const vs = this.startShaderCompile(this.gl.VERTEX_SHADER, vsSource);
+    const fs = this.startShaderCompile(this.gl.FRAGMENT_SHADER, fsSource);
+    const program = this.gl.createProgram();
+    if (!program) throw new Error('Failed to create WebGLProgram');
+    this.gl.attachShader(program, vs);
+    this.gl.attachShader(program, fs);
+    this.gl.linkProgram(program);
+    return program;
+  }
+
+  private ensureProgramsReady(): boolean {
+    if (this.programsReady) return true;
+    const gl = this.gl;
+    if (this.parallelCompileExt) {
+      const done1 = gl.getProgramParameter(
+        this.program,
+        this.parallelCompileExt.COMPLETION_STATUS_KHR
+      );
+      const done2 = gl.getProgramParameter(
+        this.postProgram,
+        this.parallelCompileExt.COMPLETION_STATUS_KHR
+      );
+      if (!done1 || !done2) return false;
+    }
+
+    for (const sh of this.pendingShaders) {
+      gl.deleteShader(sh);
+    }
+    this.pendingShaders = [];
+
+    if (!gl.getProgramParameter(this.program, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(this.program);
+      throw new Error(`Compositor shader program link failed:\n${log}`);
+    }
+    if (!gl.getProgramParameter(this.postProgram, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(this.postProgram);
+      throw new Error(`Post shader program link failed:\n${log}`);
+    }
+
+    const quad = this.createFullscreenQuads();
+    this.vbo = quad.vbo;
+    this.vao = quad.vao;
+    this.postVao = quad.postVao;
 
     this.uniforms = {
       tex: [0, 1, 2, 3].map((i) => gl.getUniformLocation(this.program, `uTex${i}`)),
@@ -228,6 +299,7 @@ export class WebGLCompositor {
       deckFxC: gl.getUniformLocation(this.program, 'uDeckFxC'),
       crossfader: gl.getUniformLocation(this.program, 'uCrossfader'),
       xfadeDecks: gl.getUniformLocation(this.program, 'uXfadeDecks'),
+      extraDecks: gl.getUniformLocation(this.program, 'uExtraDecks'),
       transitionType: gl.getUniformLocation(this.program, 'uTransitionType'),
       layoutMode: gl.getUniformLocation(this.program, 'uLayoutMode'),
       splitPair: gl.getUniformLocation(this.program, 'uSplitPair'),
@@ -258,52 +330,8 @@ export class WebGLCompositor {
 
     gl.useProgram(this.postProgram);
     gl.uniform1i(this.postUniforms.compositeTex, 0);
-
-    this.canvas.addEventListener('webglcontextlost', this.handleContextLost);
-    videoRegistry.ensureOffscreenListener();
-    videoRegistry.heldVideoSource = this.heldVideoSource;
-  }
-
-  private heldVideoSource = (id: DeckId) => this.lastUploadedVideoUrl[DECK_IDS.indexOf(id)];
-
-  private handleContextLost = (e: Event): void => {
-    e.preventDefault();
-    if (videoRegistry.heldVideoSource === this.heldVideoSource) videoRegistry.heldVideoSource = undefined;
-    this.stop();
-  };
-
-  private compileShader(type: number, source: string): WebGLShader {
-    const shader = this.gl.createShader(type);
-    if (!shader) throw new Error('Failed to allocate WebGLShader');
-    this.gl.shaderSource(shader, source);
-    this.gl.compileShader(shader);
-    if (!this.gl.getShaderParameter(shader, this.gl.COMPILE_STATUS)) {
-      const log = this.gl.getShaderInfoLog(shader);
-      this.gl.deleteShader(shader);
-      throw new Error(`Shader compilation failed:\n${log}`);
-    }
-    return shader;
-  }
-
-  private createProgram(vsSource: string, fsSource: string): WebGLProgram {
-    const vs = this.compileShader(this.gl.VERTEX_SHADER, vsSource);
-    const fs = this.compileShader(this.gl.FRAGMENT_SHADER, fsSource);
-    const program = this.gl.createProgram();
-    if (!program) throw new Error('Failed to create WebGLProgram');
-
-    this.gl.attachShader(program, vs);
-    this.gl.attachShader(program, fs);
-    this.gl.linkProgram(program);
-
-    this.gl.deleteShader(vs);
-    this.gl.deleteShader(fs);
-
-    if (!this.gl.getProgramParameter(program, this.gl.LINK_STATUS)) {
-      const log = this.gl.getProgramInfoLog(program);
-      this.gl.deleteProgram(program);
-      throw new Error(`Shader program link failed:\n${log}`);
-    }
-    return program;
+    this.programsReady = true;
+    return true;
   }
 
   private createFullscreenQuads(): {
@@ -527,6 +555,11 @@ export class WebGLCompositor {
     fromBackgroundWorker = false
   ): void {
     const gl = this.gl;
+    if (!this.ensureProgramsReady() || !this.uniforms || !this.postUniforms) {
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return;
+    }
     const { decks, master } = state;
     const elapsedSec = (now - this.startTs) * 0.001;
     const isBlackout = master.blackout || master.masterOpacity <= 0.0001;
@@ -778,12 +811,19 @@ export class WebGLCompositor {
     gl.uniform4fv(this.uniforms.deckFxB, this.deckFxBArr);
     gl.uniform4fv(this.uniforms.deckFxC, this.deckFxCArr);
 
+    const xfadeL = DECK_IDS.indexOf(master.crossfaderLeft);
+    const xfadeR = DECK_IDS.indexOf(master.crossfaderRight);
     gl.uniform1f(this.uniforms.crossfader, master.crossfader);
-    gl.uniform2i(
-      this.uniforms.xfadeDecks,
-      DECK_IDS.indexOf(master.crossfaderLeft),
-      DECK_IDS.indexOf(master.crossfaderRight)
-    );
+    gl.uniform2i(this.uniforms.xfadeDecks, xfadeL, xfadeR);
+    let extra0 = -1;
+    let extra1 = -1;
+    for (let k = 0; k < 4; k++) {
+      if (k !== xfadeL && k !== xfadeR) {
+        if (extra0 === -1) extra0 = k;
+        else extra1 = k;
+      }
+    }
+    gl.uniform2i(this.uniforms.extraDecks, extra0, extra1);
     gl.uniform1i(this.uniforms.transitionType, TRANSITION_INDEX[master.transitionType]);
     gl.uniform1i(this.uniforms.layoutMode, LAYOUT_INDEX[master.layoutMode]);
     const [pairA, pairB] = SPLIT_PAIR_INDICES[master.splitPair];
@@ -851,11 +891,15 @@ export class WebGLCompositor {
       gl.deleteTexture(tex);
     }
     this.textures = [];
+    for (const sh of this.pendingShaders) {
+      gl.deleteShader(sh);
+    }
+    this.pendingShaders = [];
     gl.deleteTexture(this.fboTex);
     gl.deleteFramebuffer(this.fbo);
-    gl.deleteBuffer(this.vbo);
-    gl.deleteVertexArray(this.vao);
-    gl.deleteVertexArray(this.postVao);
+    if (this.vbo) gl.deleteBuffer(this.vbo);
+    if (this.vao) gl.deleteVertexArray(this.vao);
+    if (this.postVao) gl.deleteVertexArray(this.postVao);
     gl.deleteProgram(this.program);
     gl.deleteProgram(this.postProgram);
   }

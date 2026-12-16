@@ -50,7 +50,9 @@ async function test() {
   const loaded = once(w.webContents, 'did-finish-load');
   w.reload();
   await loaded;
-  await until('!!document.querySelector("button[title=\\"djay Pro OSC\\"]")', 'OSC panel mounted');
+  await until('!!document.querySelector("button[data-djay-menu]")', 'OSC panel mounted');
+  await js('document.querySelector("button[data-djay-menu]").click()');
+  await until('!!document.querySelector("button[title=\\"djay Pro OSC\\"]")', 'OSC dropdown opened');
   await js('document.querySelector("button[title=\\"djay Pro OSC\\"]").click()');
   const click = label => js('[...document.querySelectorAll("button")].find(b => b.textContent === "' + label + '").click()');
   await click('Start Auto VJ');

@@ -72,9 +72,13 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!isMainApp) return;
-    void midiManager.init();
     trackSenseManager.init();
+    // Defer Web MIDI hardware enumeration slightly past first paint so startup feels instant
+    const midiTimer = window.setTimeout(() => {
+      void midiManager.init();
+    }, 350);
     return () => {
+      window.clearTimeout(midiTimer);
       trackSenseManager.destroy();
       midiManager.destroy();
     };

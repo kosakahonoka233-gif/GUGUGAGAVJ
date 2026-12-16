@@ -11,6 +11,8 @@ import {
   VolumeX,
   Network,
   Radio,
+  Globe,
+  FolderSearch,
 } from 'lucide-react';
 import type {
   AnisongCandidate,
@@ -260,12 +262,26 @@ function formatDuration(sec: number): string {
 }
 
 const LISTEN_SECONDS = 12;
+const SHAZAM_ONLINE_SEARCH_KEY = 'gugugaga-shazam-online-search-v1';
+
+function loadOnlineSearchPref(): boolean {
+  try {
+    const saved = localStorage.getItem(SHAZAM_ONLINE_SEARCH_KEY);
+    if (saved === 'false') return false;
+  } catch {
+    // Ignore storage errors
+  }
+  return true;
+}
 
 export const ShazamWindow: React.FC = () => {
   const { t } = useTranslation();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [muteAppDuringListen, setMuteAppDuringListen] = useState(true);
+  const [onlineVideoSearch, setOnlineVideoSearch] = useState<boolean>(loadOnlineSearchPref);
+  const onlineVideoSearchRef = useRef(onlineVideoSearch);
+  onlineVideoSearchRef.current = onlineVideoSearch;
   const [autoGain, setAutoGain] = useState(true);
   const [manualGain, setManualGain] = useState(2.5);
   const [phase, setPhase] = useState<'idle' | 'listening' | 'matching' | 'searching'>(
@@ -565,13 +581,21 @@ export const ShazamWindow: React.FC = () => {
             album: result.album,
             coverArt: result.coverArt,
           },
+          ts: Date.now(),
         } satisfies ProLinkSyncMessage);
       } catch {
         // Ignore BroadcastChannel error
       }
       const q = `${result.title ?? ''} ${result.artist ?? ''}`.trim();
       setCustomQuery(q);
-      await runAnisongSearch(result.title ?? '', result.artist ?? '', undefined, result.album);
+      if (onlineVideoSearchRef.current) {
+        await runAnisongSearch(result.title ?? '', result.artist ?? '', undefined, result.album);
+      } else {
+        setCandidates([]);
+        setPhase('idle');
+        setSentNotice(t('shazam.sentToLocalNotice'));
+        setTimeout(() => setSentNotice(null), 2400);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Recognition failed');
       setPhase('idle');
@@ -588,10 +612,42 @@ export const ShazamWindow: React.FC = () => {
     }
   };
 
+  const handleToggleOnlineVideoSearch = () => {
+    setOnlineVideoSearch((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SHAZAM_ONLINE_SEARCH_KEY, String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      if (!next) {
+        setCandidates([]);
+      }
+      return next;
+    });
+  };
+
   const handleManualSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = customQuery.trim();
     if (!q || phase !== 'idle') return;
+    if (!onlineVideoSearch) {
+      try {
+        syncChannelRef.current?.postMessage({
+          type: 'shazam-track',
+          track: {
+            title: q,
+            artist: '',
+          },
+          ts: Date.now(),
+        } satisfies ProLinkSyncMessage);
+      } catch {
+        // Ignore BroadcastChannel error
+      }
+      setSentNotice(t('shazam.sentToLocalNotice'));
+      setTimeout(() => setSentNotice(null), 2400);
+      return;
+    }
     // If user re-triggers search with the auto-filled recognized song text, keep structured metadata (title/artist/album)
     const recognizedDefault = track?.found
       ? `${track.title ?? ''} ${track.artist ?? ''}`.trim()
@@ -758,25 +814,49 @@ export const ShazamWindow: React.FC = () => {
           </button>
         </div>
 
-        {/* Fixed 12s Shazam Native Window (with 4.5s early stop) + Mute App */}
-        <div className="flex items-center justify-between gap-2 text-[11px]">
+        {/* Fixed 12s Shazam Native Window (with 4.5s early stop) + YT/Bilibili Toggle + Mute App */}
+        <div className="flex items-center justify-between gap-1.5 text-[11px] flex-wrap">
           <span className="text-[10px] font-mono text-slate-400">
             {t('shazam.durationLabel')}: <strong className="text-neon-cyan">12s</strong>
           </span>
 
-          <button
-            type="button"
-            onClick={() => setMuteAppDuringListen((v) => !v)}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border transition-colors whitespace-nowrap shrink-0 ${
-              muteAppDuringListen
-                ? 'bg-neon-amber/20 border-neon-amber/60 text-neon-amber'
-                : 'bg-studio-surface border-studio-border text-slate-400'
-            }`}
-            title={t('shazam.muteAppHint')}
-          >
-            <VolumeX className="w-3 h-3" />
-            <span>{t('shazam.muteAppLabel')}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleToggleOnlineVideoSearch}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border transition-colors whitespace-nowrap shrink-0 ${
+                onlineVideoSearch
+                  ? 'bg-neon-cyan/15 border-neon-cyan/50 text-neon-cyan'
+                  : 'bg-neon-emerald/15 border-neon-emerald/60 text-neon-emerald'
+              }`}
+              title={t('shazam.onlineSearchHint')}
+            >
+              {onlineVideoSearch ? (
+                <Globe className="w-3 h-3" />
+              ) : (
+                <FolderSearch className="w-3 h-3" />
+              )}
+              <span>
+                {onlineVideoSearch
+                  ? t('shazam.onlineSearchOn')
+                  : t('shazam.onlineSearchOff')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMuteAppDuringListen((v) => !v)}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border transition-colors whitespace-nowrap shrink-0 ${
+                muteAppDuringListen
+                  ? 'bg-neon-amber/20 border-neon-amber/60 text-neon-amber'
+                  : 'bg-studio-surface border-studio-border text-slate-400'
+              }`}
+              title={t('shazam.muteAppHint')}
+            >
+              <VolumeX className="w-3 h-3" />
+              <span>{t('shazam.muteAppLabel')}</span>
+            </button>
+          </div>
         </div>
 
         {/* Input Sensitivity Control (AUTO AGC for Club/Room or Manual Gain 0.2x - 12x) */}
@@ -899,8 +979,27 @@ export const ShazamWindow: React.FC = () => {
         </div>
       )}
 
-      {/* Ranked 1-5 Anisong Video Candidates */}
+      {/* Ranked 1-5 Anisong Video Candidates (or Local-Only Notice when YT/Bilibili search is OFF) */}
       <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
+        {!onlineVideoSearch && candidates.length === 0 && (
+          <div className="rounded-xl bg-studio-panel border border-neon-emerald/40 p-3.5 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-neon-emerald">
+              <FolderSearch className="w-4 h-4 shrink-0" />
+              <span>{t('shazam.localOnlyBannerTitle')}</span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-300">
+              {t('shazam.localOnlyBannerDesc')}
+            </p>
+            <button
+              type="button"
+              onClick={() => void window.luminaAPI?.toggleClipMatchWindow()}
+              className="px-2.5 py-1 rounded-lg bg-neon-emerald/15 border border-neon-emerald/50 text-neon-emerald text-[11px] font-semibold hover:bg-neon-emerald/25 transition-colors inline-flex items-center gap-1.5"
+            >
+              <FolderSearch className="w-3.5 h-3.5" />
+              <span>{t('shazam.openLocalMatcherBtn')}</span>
+            </button>
+          </div>
+        )}
         {candidates.map((cand, index) => (
           <div
             key={cand.id}

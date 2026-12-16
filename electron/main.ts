@@ -1374,6 +1374,20 @@ function registerIpcHandlers(): void {
   });
 }
 
+// Prevent duplicate instances from fighting over Chromium's Local Storage/leveldb lock (which causes a 5-6s startup stall)
+const hasCustomUserData = process.argv.some((arg) => arg.startsWith('--user-data-dir='));
+if (!hasCustomUserData && !app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
 app.whenReady().then(async () => {
   // Explicitly allow Web MIDI API access & mic/audio permissions for hardware VJ controllers
   session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
@@ -1393,12 +1407,13 @@ app.whenReady().then(async () => {
   );
 
   loadCookieAuthConfig();
-  if (cookieAuthConfig.mode === 'file' && cookieAuthConfig.cookiesFilePath) {
-    await importCookiesFileIntoAuthSession(cookieAuthConfig.cookiesFilePath);
-  }
   await mediaServer.start();
   registerIpcHandlers();
   createMainWindow();
+  // Import persisted cookies asynchronously after window launch so startup is never blocked
+  if (cookieAuthConfig.mode === 'file' && cookieAuthConfig.cookiesFilePath) {
+    void importCookiesFileIntoAuthSession(cookieAuthConfig.cookiesFilePath);
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

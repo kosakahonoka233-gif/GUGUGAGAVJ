@@ -30,6 +30,7 @@ interface ActiveExternalTrack {
   title: string;
   artist: string;
   source: 'prolink' | 'shazam';
+  ts?: number;
 }
 
 function formatBytes(bytes: number): string {
@@ -86,6 +87,7 @@ export const LocalClipMatcherWindow: React.FC = () => {
             title: msg.track.title.trim(),
             artist: (msg.track.artist || '').trim(),
             source: 'shazam',
+            ts: msg.ts ?? Date.now(),
           });
         }
       };
@@ -177,7 +179,7 @@ export const LocalClipMatcherWindow: React.FC = () => {
   // Auto-trigger debounced search when activated or when recognized track changes
   useEffect(() => {
     if (!activeTrack) return;
-    const trackKey = `${activeTrack.title.toLowerCase()}||${activeTrack.artist.toLowerCase()}`;
+    const trackKey = `${activeTrack.title.toLowerCase()}||${activeTrack.artist.toLowerCase()}||${activeTrack.ts ?? 0}`;
     if (trackKey === lastAutoTrackKeyRef.current) return;
     lastAutoTrackKeyRef.current = trackKey;
 
@@ -187,13 +189,14 @@ export const LocalClipMatcherWindow: React.FC = () => {
     if (debounceRef.current) {
       window.clearTimeout(debounceRef.current);
     }
+    const delay = activeTrack.source === 'shazam' ? 120 : DEBOUNCE_MS;
     debounceRef.current = window.setTimeout(() => {
       debounceRef.current = null;
       void executeSearch({
         title: activeTrack.title,
         artist: activeTrack.artist,
       });
-    }, DEBOUNCE_MS);
+    }, delay);
 
     return () => {
       if (debounceRef.current) {

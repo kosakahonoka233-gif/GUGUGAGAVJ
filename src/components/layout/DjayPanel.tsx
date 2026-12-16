@@ -24,7 +24,7 @@ function Offset({ song, value }: { song: string; value: number }) {
   </label>;
 }
 
-function DjayDialog({ close }: { close: () => void }) {
+export function DjayDialog({ close }: { close: () => void }) {
   const { t } = useTranslation();
   const { status, frame, slots, prefs, error } = useDjay();
   const [library, setLibrary] = useState(false);

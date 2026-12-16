@@ -100,6 +100,7 @@ export type ProLinkSyncMessage =
         album?: string;
         coverArt?: string;
       };
+      ts?: number;
     };
 
 const PREFS_STORAGE_KEY = 'gugugaga-prolink-prefs-v1';

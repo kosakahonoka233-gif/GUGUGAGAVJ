@@ -246,7 +246,14 @@
     "gainManual": "手動",
     "gainHint": "自動モードはクラブの大音量から静かな部屋まで自動調整。スライダーで手動調整（0.2x〜12x）",
     "notFound": "曲が見つかりませんでした。マイクの音量や位置を調整して再度お試しください。",
-    "noVideos": "該当する動画が見つかりませんでした。キーワードを変えて試してみてください。"
+    "noVideos": "該当する動画が見つかりませんでした。キーワードを変えて試してみてください。",
+    "onlineSearchOn": "YT・Bili検索: ON",
+    "onlineSearchOff": "曲名のみ(ローカル)",
+    "onlineSearchHint": "OFFにすると YouTube / Bilibili 検索を行わず、Shazam で認識した曲名だけを「ローカル素材マッチャー」の検索欄へ自動入力します",
+    "localOnlyBannerTitle": "YouTube / Bilibili 検索はオフです",
+    "localOnlyBannerDesc": "ローカル素材専用モードです。Shazam で曲名を特定すると、オンライン動画は検索せず「ローカル素材マッチャー」の検索欄へ自動で入力されます。",
+    "openLocalMatcherBtn": "ローカル素材マッチャーを開く",
+    "sentToLocalNotice": "ローカル検索へ送信済み"
   },
   "midi": {
     "learnBtn": "MIDI Learn",
@@ -272,6 +279,7 @@
   },
   "prolink": {
     "toolbarTooltip": "Pioneer DJ / AlphaTheta Pro DJ Link LAN 接続",
+    "djLinkMenuTitle": "DJ 連携メニュー（Pro DJ Link / djay Pro OSC）",
     "subtitle": "CDJ / XDJ 曲情報・BPM Beat Grid・On-Air 連動",
     "status": {
       "offline": "オフライン",

@@ -246,7 +246,14 @@
     "gainManual": "Manual",
     "gainHint": "Auto AGC adapts to loud club PA and quiet rooms; drag slider for manual gain (0.2x - 12x)",
     "notFound": "No match found. Try increasing input volume or switching audio source.",
-    "noVideos": "No matching videos found. Try refining the search query."
+    "noVideos": "No matching videos found. Try refining the search query.",
+    "onlineSearchOn": "YT/Bili: ON",
+    "onlineSearchOff": "Shazam Only",
+    "onlineSearchHint": "When OFF, skips YouTube & Bilibili search and sends the Shazam song title straight into the Local Clip Matcher search box",
+    "localOnlyBannerTitle": "YouTube / Bilibili Search Disabled",
+    "localOnlyBannerDesc": "Local-only mode: Shazam identifies the track and automatically fills the Local Clip Matcher search box without querying YouTube or Bilibili.",
+    "openLocalMatcherBtn": "Open / Toggle Local Clip Matcher",
+    "sentToLocalNotice": "Sent to Local Search"
   },
   "midi": {
     "learnBtn": "MIDI Learn",
@@ -272,6 +279,7 @@
   },
   "prolink": {
     "toolbarTooltip": "Pioneer DJ / AlphaTheta Pro DJ Link LAN Listener",
+    "djLinkMenuTitle": "DJ Link Menu (Pro DJ Link / djay Pro OSC)",
     "subtitle": "Live CDJ / XDJ Metadata · Beat Grid BPM · On-Air Triggers",
     "status": {
       "offline": "OFFLINE",
