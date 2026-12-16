@@ -8,6 +8,8 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
+    "test": "node --experimental-strip-types --test tests/djay.test.mjs",
+    "test:djay": "electron tests/djay-electron.cjs",
     "build": "tsc && vite build",
     "build:electron": "tsc && vite build && electron-builder",
     "typecheck": "tsc --noEmit",

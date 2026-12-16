@@ -261,10 +261,14 @@ export class WebGLCompositor {
 
     this.canvas.addEventListener('webglcontextlost', this.handleContextLost);
     videoRegistry.ensureOffscreenListener();
+    videoRegistry.heldVideoSource = this.heldVideoSource;
   }
+
+  private heldVideoSource = (id: DeckId) => this.lastUploadedVideoUrl[DECK_IDS.indexOf(id)];
 
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
+    if (videoRegistry.heldVideoSource === this.heldVideoSource) videoRegistry.heldVideoSource = undefined;
     this.stop();
   };
 
@@ -656,7 +660,10 @@ export class WebGLCompositor {
       const justBecameVisible = visibleInProgram && !this.wasVisible[i];
       this.wasVisible[i] = visibleInProgram;
 
-      if (ready && visibleInProgram) {
+      // Prime one texture for a cued djay video. A seek as Automix starts
+      // can otherwise leave the incoming deck blank for the first few beats.
+      const prime = deck.djay && video && this.lastUploadedVideoUrl[i] !== deck.sourceUrl;
+      if (ready && (visibleInProgram || prime)) {
         if (isOffscreen && offscreenFrame) {
           if (justBecameVisible || offscreenFrame.seq !== this.lastOffscreenSeq[i]) {
             if (
@@ -835,6 +842,7 @@ export class WebGLCompositor {
 
   destroy(): void {
     this.destroyed = true;
+    if (videoRegistry.heldVideoSource === this.heldVideoSource) videoRegistry.heldVideoSource = undefined;
     this.stop();
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
 

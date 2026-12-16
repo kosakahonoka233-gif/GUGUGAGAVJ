@@ -142,7 +142,8 @@ function fastHttpsGetJson<T>(
 async function tryFastBilibiliResolve(
   rawUrl: string,
   mediaServer: LocalMediaServer,
-  cookieAuth?: CookieAuthConfig
+  cookieAuth?: CookieAuthConfig,
+  autoVj = false
 ): Promise<ResolvedStream | null> {
   const bvMatch = /\b(BV[0-9A-Za-z]{10})\b/.exec(rawUrl);
   if (!bvMatch?.[1]) return null;
@@ -223,7 +224,7 @@ async function tryFastBilibiliResolve(
   const avcVideos = play.data.dash.video
     .filter((v) => (v.codecs ?? '').toLowerCase().startsWith('avc1') && (v.height ?? 0) <= 1080)
     .sort((a, b) => (b.height ?? 0) - (a.height ?? 0));
-  const bestVideo = avcVideos[0];
+  const bestVideo = (autoVj && avcVideos.find(v => v.height === 720)) || avcVideos[0];
   if (!bestVideo || (bestVideo.height ?? 0) < 720) return null;
 
   const bestAudio = [...play.data.dash.audio].sort(
@@ -237,7 +238,9 @@ async function tryFastBilibiliResolve(
     'User-Agent': DEFAULT_USER_AGENT,
     Referer: 'https://www.bilibili.com/',
   };
-  const streamUrl = mediaServer.registerDashMux(vUrl, aUrl, streamHeaders);
+  const streamUrl = autoVj
+    ? mediaServer.registerProxy(vUrl, streamHeaders)
+    : mediaServer.registerDashMux(vUrl, aUrl, streamHeaders);
   return {
     title: view.data?.title || bvid,
     streamUrl,
@@ -252,11 +255,12 @@ async function tryFastBilibiliResolve(
 export async function resolveOnlineStream(
   rawUrl: string,
   mediaServer: LocalMediaServer,
-  cookieAuth?: CookieAuthConfig
+  cookieAuth?: CookieAuthConfig,
+  autoVj = false
 ): Promise<ResolvedStream> {
   const trimmed = rawUrl.trim();
   const provider = detectProvider(trimmed);
-  const cacheKey = `${trimmed}|${cookieAuth?.mode ?? 'none'}|${cookieAuth?.browser ?? ''}|${
+  const cacheKey = `${autoVj ? 'djay' : 'manual'}|${trimmed}|${cookieAuth?.mode ?? 'none'}|${cookieAuth?.browser ?? ''}|${
     cookieAuth?.cookiesFilePath ?? ''
   }`;
   const cached = resolveCache.get(cacheKey);
@@ -280,7 +284,7 @@ export async function resolveOnlineStream(
 
   // Fast path (~300ms): native Bilibili 1080p H.264 DASH resolve without cold yt-dlp.exe unpack
   if (provider === 'bilibili') {
-    const fastBili = await tryFastBilibiliResolve(trimmed, mediaServer, cookieAuth);
+    const fastBili = await tryFastBilibiliResolve(trimmed, mediaServer, cookieAuth, autoVj);
     if (fastBili) {
       resolveCache.set(cacheKey, {
         result: fastBili,
@@ -298,6 +302,9 @@ export async function resolveOnlineStream(
       ? 'bestvideo[height<=1080][vcodec^=avc]+bestaudio[ext=m4a]/bestvideo[height<=1080][vcodec^=avc]+bestaudio/best[height<=1080][vcodec^=avc][acodec!=none]/bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best'
       : 'bestvideo[height<=1080][vcodec^=avc1]+bestaudio[ext=m4a]/bestvideo[height<=1080][vcodec^=avc]+bestaudio/best[height<=1080][vcodec^=avc][acodec!=none]/bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best';
 
+  // djay supplies the audio. A single seekable H.264 video track needs no
+  // FFmpeg restart on cue changes and fits two simultaneous decoders more easily.
+  const directVideo = 'bestvideo[protocol=https][vcodec^=avc][height=720]/bestvideo[protocol=https][vcodec^=avc][height<=1080]';
   const args = [
     '--dump-single-json',
     '--no-playlist',
@@ -306,7 +313,7 @@ export async function resolveOnlineStream(
     '--socket-timeout',
     '10',
     '-f',
-    formatSelector,
+    autoVj ? `${directVideo}/${formatSelector}` : formatSelector,
   ];
 
   if (provider === 'bilibili') {
@@ -326,6 +333,9 @@ export async function resolveOnlineStream(
 
   args.push(trimmed);
 
+  // On macOS, simultaneous standalone yt-dlp cold starts can exceed 25s.
+  // Auto VJ allows one longer attempt, then switches to a different candidate.
+  const timeoutMs = autoVj ? 45000 : 25000;
   const runYtDlp = () =>
     new Promise<YtDlpJson>((resolve, reject) => {
       const proc = spawn(ytDlpBin, args, {
@@ -347,9 +357,9 @@ export async function resolveOnlineStream(
         if (!settled) {
           settled = true;
           if (!proc.killed) proc.kill('SIGTERM');
-          reject(new Error('yt-dlp timed out while resolving stream URL (25s).'));
+          reject(new Error(`yt-dlp timed out while resolving stream URL (${timeoutMs / 1000}s).`));
         }
-      }, 25000);
+      }, timeoutMs);
 
       proc.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8');
@@ -389,7 +399,8 @@ export async function resolveOnlineStream(
   let info: YtDlpJson;
   try {
     info = await runYtDlp();
-  } catch {
+  } catch (err) {
+    if (autoVj) throw err;
     await new Promise((r) => setTimeout(r, 400));
     info = await runYtDlp();
   }

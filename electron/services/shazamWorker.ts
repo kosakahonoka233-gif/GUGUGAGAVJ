@@ -20,6 +20,7 @@ export type ShazamWorkerPayload =
       customQuery?: string;
       cookieAuth?: CookieAuthConfig;
       album?: string;
+      songSeconds?: number;
     };
 
 export type ShazamWorkerRequest = ShazamWorkerPayload & { id: number };
@@ -77,7 +78,8 @@ if (parentPort) {
             req.artist,
             req.customQuery,
             req.cookieAuth,
-            req.album ?? ''
+            req.album ?? '',
+            req.songSeconds
           );
           parentPort.postMessage({
             id: req.id,

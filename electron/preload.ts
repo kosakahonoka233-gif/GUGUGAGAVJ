@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { DjayFrame } from '../src/djay/model';
 
 export interface DisplayInfo {
   id: number;
@@ -258,6 +259,8 @@ export interface LocalClipSearchResponse {
 }
 
 export interface LuminaElectronAPI {
+  listenDjay: (port: number | null) => Promise<void>;
+  onDjayFrame: (callback: (frame: DjayFrame | null) => void) => () => void;
   toggleOutputWindow: (displayId?: number) => Promise<boolean>;
   getDisplays: () => Promise<DisplayInfo[]>;
   onOutputStatusChanged: (callback: (isOpen: boolean) => void) => () => void;
@@ -266,7 +269,7 @@ export interface LuminaElectronAPI {
   openLocalVideoDialog: () => Promise<LocalMediaResult | null>;
   openImageFilesDialog: () => Promise<LocalMediaResult[]>;
   registerLocalVideo: (filePath: string) => Promise<LocalMediaResult>;
-  resolveStreamUrl: (url: string) => Promise<ResolvedStreamResult>;
+  resolveStreamUrl: (url: string, autoVj?: boolean) => Promise<ResolvedStreamResult>;
   getCookieAuth: () => Promise<CookieAuthConfig>;
   setCookieAuth: (config: CookieAuthConfig) => Promise<CookieAuthConfig>;
   pickCookiesFile: () => Promise<CookieAuthConfig | null>;
@@ -300,7 +303,8 @@ export interface LuminaElectronAPI {
     title: string,
     artist: string,
     customQuery?: string,
-    album?: string
+    album?: string,
+    songSeconds?: number
   ) => Promise<AnisongCandidate[]>;
   sendShazamToDeck: (
     deckId: string,
@@ -344,6 +348,12 @@ export interface LuminaElectronAPI {
 }
 
 const api: LuminaElectronAPI = {
+  listenDjay: port => ipcRenderer.invoke('djay:listen', port),
+  onDjayFrame: callback => {
+    const listener = (_event: Electron.IpcRendererEvent, frame: DjayFrame | null) => callback(frame);
+    ipcRenderer.on('djay:frame', listener);
+    return () => ipcRenderer.removeListener('djay:frame', listener);
+  },
   toggleOutputWindow: (displayId?: number) =>
     ipcRenderer.invoke('output:toggle', displayId),
   getDisplays: () => ipcRenderer.invoke('output:get-displays'),
@@ -360,7 +370,7 @@ const api: LuminaElectronAPI = {
   openImageFilesDialog: () => ipcRenderer.invoke('media:open-image-dialog'),
   registerLocalVideo: (filePath: string) =>
     ipcRenderer.invoke('media:register-local', filePath),
-  resolveStreamUrl: (url: string) => ipcRenderer.invoke('media:resolve-url', url),
+  resolveStreamUrl: (url, autoVj) => ipcRenderer.invoke('media:resolve-url', url, autoVj),
   getCookieAuth: () => ipcRenderer.invoke('media:get-cookie-auth'),
   setCookieAuth: (config: CookieAuthConfig) =>
     ipcRenderer.invoke('media:set-cookie-auth', config),
@@ -431,8 +441,9 @@ const api: LuminaElectronAPI = {
     title: string,
     artist: string,
     customQuery?: string,
-    album?: string
-  ) => ipcRenderer.invoke('shazam:search-videos', title, artist, customQuery, album),
+    album?: string,
+    songSeconds?: number
+  ) => ipcRenderer.invoke('shazam:search-videos', title, artist, customQuery, album, songSeconds),
   sendShazamToDeck: (
     deckId: string,
     url: string,

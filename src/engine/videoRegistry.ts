@@ -21,6 +21,10 @@ type RvfcVideoElement = HTMLVideoElement & {
  * WebGLCompositor uploads GPU textures ONLY when the video decoder presents a fresh frame.
  */
 class VideoElementRegistry {
+  // The program compositor can still draw its last texture during a seek.
+  // Check the exact URL so a replacement never inherits another clip's frame.
+  heldVideoSource?: (id: DeckId) => string;
+
   private elements = new Map<DeckId, HTMLVideoElement>();
   private imageElements = new Map<DeckId, HTMLImageElement>();
   private offscreenFrames = new Map<DeckId, OffscreenFrame>();

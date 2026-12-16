@@ -19,6 +19,7 @@ import {
   ScreenShare,
   ExternalLink,
 } from 'lucide-react';
+import { clocks } from '../../djay/clock';
 import { useVJStore } from '../../store/useVJStore';
 import { videoRegistry } from '../../engine/videoRegistry';
 import {
@@ -201,6 +202,16 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
       video.load();
       attachmentRef.current = null;
       return;
+    }
+    if (deck.djay) {
+      resolveSeqRef.current++;
+      setIsResolving(false);
+      setLoadError(null);
+      setFailedUrl(null);
+      originalOnlineUrlRef.current = null;
+      recoveryAttemptRef.current = 0;
+      knownDurationRef.current = deck.duration;
+      if (stallTimerRef.current) window.clearTimeout(stallTimerRef.current);
     }
     attachmentRef.current = attachMediaSource(video, deck.sourceUrl, deck.isHls);
 
@@ -560,6 +571,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
         }
       } else if (originalOnlineUrlRef.current && window.luminaAPI?.resolveStreamUrl) {
         const fresh = await window.luminaAPI.resolveStreamUrl(originalOnlineUrlRef.current);
+        if (useVJStore.getState().decks[deckId].sourceUrl !== deck.sourceUrl) return;
         seekOffsetRef.current = resumeAt;
         knownDurationRef.current = fresh.duration || knownDurationRef.current;
         const freshUrl =
@@ -986,6 +998,18 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
     }
   };
   scrubToTimeRef.current = scrubToTime;
+
+  useEffect(() => {
+    clocks.set(deckId, {
+      source: deck.sourceUrl,
+      time: () => seekOffsetRef.current + (videoRef.current?.currentTime || 0),
+      busy: () => isScrubbingRef.current || !!videoRef.current?.seeking ||
+        (pendingSeekRef.current && Date.now() < seekGraceUntilRef.current),
+      serverSeek: () => isServerSeekable && !isNativeCachedRef.current,
+      seek: seconds => scrubToTimeRef.current(seconds, true),
+    });
+    return () => { clocks.delete(deckId); };
+  }, [deckId, deck.sourceUrl, isServerSeekable]);
 
   // Bind relative MIDI jog-wheel scrubbing (e.g., Numark DJ2GO2 Touch CC 6)
   // Coalesce high-frequency platter ticks (~100Hz) so video seeking stays smooth & accurate
@@ -1713,6 +1737,10 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
                 className="h-6 lg:h-7 px-1 lg:px-1.5 rounded bg-studio-surface border border-studio-border text-[10px] lg:text-[11px] font-mono text-slate-200 focus:outline-none focus:border-neon-cyan/60"
                 title={t('deck.speed')}
               >
+                {/* OSC tempo and drift correction can fall between manual presets. */}
+                {!PLAYBACK_RATES.includes(deck.playbackRate) && (
+                  <option value={deck.playbackRate}>{deck.playbackRate.toFixed(2)}x</option>
+                )}
                 {PLAYBACK_RATES.map((rate) => (
                   <option key={rate} value={rate}>
                     {rate.toFixed(2).replace(/\.00$/, '.0')}x
