@@ -23,6 +23,7 @@ import { trackSenseManager } from '../../engine/TrackSenseManager';
 import { AudioRoutingPopover } from './AudioRoutingPopover';
 import { StreamAuthPopover } from './StreamAuthPopover';
 import { MidiPopover } from './MidiPopover';
+import { DjayPanel } from './DjayPanel';
 import { ProLinkPopover } from './ProLinkPopover';
 import type { DisplayInfo } from '../../../electron/preload';
 import type { OutputSource, SupportedLocale } from '../../types/vj';
@@ -240,6 +241,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
         <TelemetryHud />
 
         {/* Pioneer DJ / AlphaTheta Pro DJ Link Status & Monitor */}
+        <DjayPanel />
         <ProLinkPopover />
 
         {/* Floating Anisong Shazam Trigger (manual launch only) */}
