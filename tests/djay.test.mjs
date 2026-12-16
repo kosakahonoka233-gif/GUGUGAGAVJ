@@ -1,13 +1,44 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { once } from 'node:events';
+import { once, EventEmitter } from 'node:events';
 import { createSocket } from 'node:dgram';
+import https from 'node:https';
+import { Readable } from 'node:stream';
+import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { resolveOnlineStream } from '../electron/services/streamResolver.ts';
 import { packet, bundle } from './osc.cjs';
 import { readPacket, decodeText, DjayReceiver } from '../electron/services/djayOsc.ts';
 import { mixPair, transport, emptyFrame, emptyDeck, songKey } from '../src/djay/model.ts';
 import { choices } from '../src/djay/select.ts';
 import { correction } from '../src/djay/clock.ts';
 import { fullLengthBonus } from '../src/djay/length.ts';
+
+test('Bilibili Auto VJ takes seekable 720p video without changing the manual audio cache', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'djay-fixture-'));
+  const file = join(dir, 'fixture.txt');
+  writeFileSync(file, '.bilibili.com\tTRUE\t/\tFALSE\t0\tSESSDATA\tfixture\n');
+  t.after(() => { unlinkSync(file); rmdirSync(dir); });
+  const config = {mode:'file',cookiesFilePath:file};
+  let requests = 0;
+  t.mock.method(https, 'get', (url, _, respond) => {
+    requests++;
+    const data = url.includes('/view?') ? {cid:1, title:'Example'} : {dash:{
+      video:[1080,720].map(height=>({height,codecs:'avc1',baseUrl:'video'+height})),
+      audio:[{baseUrl:'audio'}]
+    }};
+    respond(Readable.from([Buffer.from(JSON.stringify({code:0,data}))]));
+    return new EventEmitter();
+  });
+  const server = {registerProxy:v=>'proxy/'+v, registerDashMux:(v,a)=>'mux/'+v+'/'+a};
+  const url = 'https://www.bilibili.com/video/BV0123456789';
+  const resolve = auto => resolveOnlineStream(url,server,config,auto).then(r=>r.streamUrl);
+  assert.equal(await resolve(true), 'proxy/video720');
+  assert.equal(await resolve(false), 'mux/video1080/audio');
+  assert.equal(await resolve(true), 'proxy/video720');
+  assert.equal(requests, 4);
+});
 
 test('stream drift converges without repeated FFmpeg restarts', () => {
   for (const lag of [1.6, 3, 4.5]) {
