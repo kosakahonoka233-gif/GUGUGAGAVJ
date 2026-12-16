@@ -674,13 +674,14 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'shazam:search-videos',
-    async (_event, title: string, artist: string, customQuery?: string, album?: string) => {
+    async (_event, title: string, artist: string, customQuery?: string, album?: string, songSeconds?: number) => {
       return shazamWorkerClient.searchAnisongVideos(
         title,
         artist,
         customQuery,
         cookieAuthConfig,
-        album
+        album,
+        songSeconds
       );
     }
   );

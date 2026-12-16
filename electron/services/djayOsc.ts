@@ -49,6 +49,7 @@ function apply(frame: DjayFrame, address: string, value: string | number): boole
       if (!value) frame.decks[id] = { ...emptyDeck(), line: deck.line, revision: deck.revision + 1 };
       break;
     case 'song/bpm': deck.baseBpm = Math.max(0, value); break;
+    case 'song/duration': deck.duration = Math.max(0, value); break;
     case 'playback/bpm': deck.bpm = Math.max(0, value); break;
     case 'playback/time': deck.time = value; break;
     case 'playback/playing': deck.playing = value > 0; break;

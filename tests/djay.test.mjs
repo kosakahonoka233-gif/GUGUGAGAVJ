@@ -7,6 +7,7 @@ import { readPacket, decodeText, DjayReceiver } from '../electron/services/djayO
 import { mixPair, transport, emptyFrame, emptyDeck, songKey } from '../src/djay/model.ts';
 import { choices } from '../src/djay/select.ts';
 import { correction } from '../src/djay/clock.ts';
+import { fullLengthBonus } from '../src/djay/length.ts';
 
 test('stream drift converges without repeated FFmpeg restarts', () => {
   for (const lag of [1.6, 3, 4.5]) {
@@ -27,12 +28,12 @@ test('OSC scalars, nested bundles, mixer values and unloading', () => {
   const frame = emptyFrame();
   const d = (field, value, type) => packet('turntable3/' + field, value, type);
   const data = bundle(d('song/title', '光'), d('song/artist', 'Aria'),
-    d('song/bpm', 120), d('song/album', 'Test'), d('playback/bpm', 126),
+    d('song/bpm', 120), d('song/duration', 225.5), d('song/album', 'Test'), d('playback/bpm', 126),
     bundle(d('playback/time', 12.25, 'd'), d('playback/playing', 1, 'T'), d('playback/beat', 2, 'i')),
     packet('mixer/crossfader', 0.25), packet('mixer/turntable3/lineFader', 0.5));
   assert.ok(readPacket(data, frame));
   assert.deepEqual(frame.decks.C, { title: '光', artist: 'Aria', album: 'Test', baseBpm: 120,
-    bpm: 126, playing: true, beat: 2, time: 12.25, line: 0.5, revision: 0 });
+    bpm: 126, duration: 225.5, playing: true, beat: 2, time: 12.25, line: 0.5, revision: 0 });
   assert.equal(frame.crossfader, 0.25);
   readPacket(d('song/loaded', 0, 'i'), frame);
   assert.deepEqual(frame.decks.C, { ...emptyDeck(), revision: 1, line: 0.5 });
@@ -84,6 +85,28 @@ test('tempo changes, pause, early and late offsets, and short looping clips', ()
   assert.deepEqual(transport(song, -4, 90), { playing: false, rate: 1.05, target: 0 });
   song.playing = false;
   assert.equal(transport(song, 2, 90).playing, false);
+});
+
+test('full-length matching respects song identity, short edits and provider fallback', async () => {
+  const song = {...emptyDeck(), title:'夜の光！', duration:225};
+  const mv = {title:'Band「夜の光!」MV', channel:'Band', duration:227, isOfficial:true, tier:'PV'};
+  const bonus = c => fullLengthBonus(song.title, song.duration, {...mv,...c});
+  assert.ok(bonus({}) > 200);
+  for (const c of [{duration:108}, {duration:0}, {duration:600}, {title:'Different Song'},
+      {channel:'Band - Topic'}, {title:'夜の光 (Audio)'}]) assert.equal(bonus(c), 0);
+  for (const duration of [0,95,132]) assert.equal(fullLengthBonus(song.title, duration, mv), 0);
+  const url = id => 'https://www.youtube.com/watch?v=' + id;
+  const results = [
+    {...mv, platform:'bilibili', duration:95, score:510, url:'https://www.bilibili.com/video/BV1234567890'},
+    {...mv, platform:'youtube', score:240, url:url('first')},
+    {...mv, platform:'youtube', score:230, url:url('second')},
+  ];
+  const api = {async searchAnisongVideos(...args) {
+    assert.equal(args[4], 225);
+    return results.map(c=>({...c,score:c.score + bonus(c)}));
+  }};
+  const list = await Array.fromAsync(choices(api, song, undefined, true, ''));
+  assert.deepEqual(list.map(c=>c.url), [url('first'),url('second'),results[0].url]);
 });
 
 test('local first, no network on local success or offline, pinned then ranked then fallback', async () => {

@@ -5,7 +5,7 @@ export const ids: DeckId[] = ['A', 'B', 'C', 'D'];
 export function emptyDeck() {
   return {
     title: '', artist: '', album: '', playing: false, time: null as number | null,
-    bpm: 0, baseBpm: 0, beat: 0, line: 1, revision: 0,
+    bpm: 0, baseBpm: 0, duration: 0, beat: 0, line: 1, revision: 0,
   };
 }
 export type DjayDeck = ReturnType<typeof emptyDeck>;

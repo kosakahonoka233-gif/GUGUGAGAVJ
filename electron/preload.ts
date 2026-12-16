@@ -303,7 +303,8 @@ export interface LuminaElectronAPI {
     title: string,
     artist: string,
     customQuery?: string,
-    album?: string
+    album?: string,
+    songSeconds?: number
   ) => Promise<AnisongCandidate[]>;
   sendShazamToDeck: (
     deckId: string,
@@ -440,8 +441,9 @@ const api: LuminaElectronAPI = {
     title: string,
     artist: string,
     customQuery?: string,
-    album?: string
-  ) => ipcRenderer.invoke('shazam:search-videos', title, artist, customQuery, album),
+    album?: string,
+    songSeconds?: number
+  ) => ipcRenderer.invoke('shazam:search-videos', title, artist, customQuery, album, songSeconds),
   sendShazamToDeck: (
     deckId: string,
     url: string,

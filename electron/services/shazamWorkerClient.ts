@@ -181,11 +181,12 @@ class ShazamWorkerClient {
     artist: string,
     customQuery?: string,
     cookieAuth?: CookieAuthConfig,
-    album = ''
+    album = '',
+    songSeconds = 0
   ): Promise<AnisongVideoCandidate[]> {
     const child = this.ensureWorker();
     if (!child) {
-      return searchDirect(title, artist, customQuery, cookieAuth, album);
+      return searchDirect(title, artist, customQuery, cookieAuth, album, songSeconds);
     }
     try {
       return await this.callWorker<AnisongVideoCandidate[]>(
@@ -196,12 +197,13 @@ class ShazamWorkerClient {
           customQuery,
           cookieAuth,
           album,
+          songSeconds,
         },
         30000
       );
     } catch (err) {
       if (!this.workerAvailable) {
-        return searchDirect(title, artist, customQuery, cookieAuth, album);
+        return searchDirect(title, artist, customQuery, cookieAuth, album, songSeconds);
       }
       throw err;
     }

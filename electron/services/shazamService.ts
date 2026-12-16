@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import type { CookieAuthConfig } from './streamResolver';
+import { fullLengthBonus } from '../../src/djay/length';
 
 export interface ShazamTrackInfo {
   found: boolean;
@@ -2101,7 +2102,8 @@ export async function searchAnisongVideos(
   artist: string,
   customQuery?: string,
   cookieAuth?: CookieAuthConfig,
-  album = ''
+  album = '',
+  songSeconds = 0
 ): Promise<AnisongVideoCandidate[]> {
   const coreTitle = stripSongEditionSuffix(title);
   const cleanTitle = stripDecorativeSymbols(coreTitle || title);
@@ -2229,10 +2231,13 @@ export async function searchAnisongVideos(
     ? `${relevanceTarget} ${primaryArtist} live 现场`.replace(/\s+/g, ' ').trim()
     : `${relevanceTarget} ${primaryArtist}`.trim();
 
+  // For a full song in Auto VJ, replace one creditless search with a full
+  // performance search. Keep the normal Shazam queries and request count.
+  const fullQuery = songSeconds >= 150 ? `${relevanceTarget} ${primaryArtist} full MV` : '';
   const [ytPureOp, ytAnimeOpRes, ytThird, biliDirectOp, biliSecond] =
     await Promise.all([
       runYtSearch(ytPureSongOpQuery, 10, cookieAuth),
-      runYtSearch(ytAnimeOpQuery, 10, cookieAuth),
+      runYtSearch(fullQuery || ytAnimeOpQuery, 10, cookieAuth),
       runYtSearch(ytThirdQuery, 10, cookieAuth),
       runBilibiliSearch(biliDirectOpQuery, cookieAuth),
       runBilibiliSearch(biliSecondQuery, cookieAuth),
@@ -2569,6 +2574,10 @@ export async function searchAnisongVideos(
 
   // Drop completely unrelated videos (negative score = neither song title nor anime/artist matched)
   let validCandidates = candidates.filter((c) => c.score >= 0);
+  if (fullQuery) {
+    // Apply before per-platform truncation so TV edits cannot fill all slots.
+    for (const c of validCandidates) c.score += fullLengthBonus(relevanceTarget, songSeconds, c);
+  }
 
   // Only if ZERO real videos were found anywhere, fall back to at most 1 Topic track
   if (validCandidates.length === 0 && topicFallbacks.length > 0) {

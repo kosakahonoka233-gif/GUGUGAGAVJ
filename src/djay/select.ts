@@ -1,5 +1,6 @@
 import type { LuminaElectronAPI } from '../../electron/preload';
 import type { DjayDeck } from './model';
+import { fullLengthBonus } from './length.ts';
 
 export interface Mapping {
   file?: string;
@@ -40,7 +41,7 @@ export async function* choices(
   if (online) {
     if (mapping?.url && allowedVideo(mapping.url)) yield { url: mapping.url };
     const seen = new Set([mapping?.url]);
-    const results = await api.searchAnisongVideos(song.title, song.artist, undefined, song.album)
+    const results = await api.searchAnisongVideos(song.title, song.artist, undefined, song.album, song.duration)
       .catch(() => []);
     const ranked = results.sort((a, b) => b.score - a.score).filter(candidate => {
       if (seen.has(candidate.url) || !allowedVideo(candidate.url)) return false;
@@ -48,7 +49,9 @@ export async function* choices(
       return true;
     });
     // Keep the highest score first. A provider outage should not block every retry.
-    const alternate = ranked.findIndex(item => item.platform !== ranked[0].platform);
+    const preferFull = ranked[1] && fullLengthBonus(song.title, song.duration, ranked[1]);
+    const alternate = ranked.findIndex(item => item.platform !== ranked[0].platform &&
+      (!preferFull || fullLengthBonus(song.title, song.duration, item) > 0));
     if (alternate > 1) ranked.splice(1, 0, ...ranked.splice(alternate, 1));
     for (const candidate of ranked.slice(0, 3)) yield { url: candidate.url };
   }
