@@ -133,7 +133,13 @@ async function test() {
   assert.equal(await js(includes('Matched Delayed')), false);
   assert.equal(searched.filter(s => s==='Current').length, 1);
   console.log('PASS delayed result discarded and searches deduplicated');
+  await js('Object.defineProperty(' + b + ', "error", {configurable:true,value:{code:2}})');
+  await until(includes('No playable match'), 'a failed stream cannot keep a stale texture in the mix');
+  await js('delete ' + b + '.error');
+  await until(includes('Fallback loop · test.webm'), 'recovery skips the dead cached URL');
+  assert.equal(searched.filter(s => s === 'Current').length, 2);
   send(...track(2, 'Transient', 0, 1));
+  await until(includes('Transient'), 'new song replaces recovery');
   await until(includes('Fallback loop · test.webm'), 'temporary search failure uses a local clip');
   await until(includes('Ready · Matched Transient'), 'bounded retry replaces fallback automatically', 12000);
   assert.equal(searched.filter(s => s === 'Transient').length, 2);

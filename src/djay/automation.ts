@@ -23,6 +23,9 @@ interface Slot {
   source?: string;
   initialSource?: string;
   choice?: VideoChoice;
+  failedChoice?: VideoChoice;
+  pictureAt?: number;
+  pictureTime?: number;
   label?: string;
   retried?: boolean;
   retryAt?: number;
@@ -157,6 +160,10 @@ async function load(id: DeckId, slot: Slot) {
   try {
     for await (const choice of choices(api, song, mapping, online, fallback)) {
       if (!active(id, slot) || !owned()) break;
+      // The resolver can cache a dead URL. On recovery, try a different
+      // source (including the configured loop) before declaring a miss.
+      if (slot.failedChoice && (choice.file ? choice.file === slot.failedChoice.file
+        : choice.url === slot.failedChoice.url)) continue;
       try {
         const media = choice.file
           ? await api.registerLocalVideo(choice.file)
@@ -182,6 +189,7 @@ async function load(id: DeckId, slot: Slot) {
         if (!active(id, slot) || !owned()) break;
         if (!ready) continue;
         slot.stage = choice.fallback ? 'fallback' : 'ready';
+        slot.pictureAt = performance.now();
         if (choice.fallback && online && !slot.retried) slot.retryAt = performance.now() + 8000;
         sync(id, slot, performance.now());
         publish();
@@ -219,7 +227,7 @@ function follow(now: number) {
       slot.retryAt = undefined;
       if ((slot.source ?? slot.initialSource) === useVJStore.getState().decks[id].sourceUrl) {
         slot = slots[id] = { ...idle(), key, revision: song.revision, started: now,
-          stage: 'pending', retried: true };
+          stage: 'pending', retried: true, failedChoice: slot.failedChoice };
       }
     }
     // Wait for the separate title / artist / album messages before searching.
@@ -229,8 +237,22 @@ function follow(now: number) {
     // The decoder may temporarily have no data while WebGL still has the
     // correct frame. Dropping that deck would cut straight to its partner.
     const video = useVJStore.getState().decks[id];
-    if (video.djay && slot.source && slot.source === video.sourceUrl &&
-        (videoRegistry.hasReadyFrame(id) || videoRegistry.heldVideoSource?.(id) === slot.source)) {
+    if (!video.djay || !slot.source || video.sourceUrl !== slot.source) continue;
+    const element = videoRegistry.get(id);
+    const decoded = videoRegistry.hasReadyFrame(id);
+    if (decoded && element && (!video.isPlaying || element.currentTime !== slot.pictureTime)) {
+      slot.pictureAt = now;
+      slot.pictureTime = element.currentTime;
+    }
+    if (element?.error || element?.networkState === HTMLMediaElement.NETWORK_NO_SOURCE ||
+        now - (slot.pictureAt ?? now) > 5000) {
+      slot.stage = 'miss';
+      slot.failedChoice = slot.choice;
+      if (!slot.retried) slot.retryAt = now + 500;
+      useVJStore.getState().updateDeck(id, { isPlaying: false });
+      continue;
+    }
+    if (decoded || videoRegistry.heldVideoSource?.(id) === slot.source) {
       ready.push(id);
     }
   }
