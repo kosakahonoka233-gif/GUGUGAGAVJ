@@ -150,6 +150,23 @@ test('full-length matching respects song identity, short edits and provider fall
   assert.deepEqual(list.map(c=>c.url), [url('first'),url('second'),results[0].url]);
 });
 
+test('a full live performance can omit a year suffix only with the same artist', async () => {
+  const song = {...emptyDeck(), title:'Bright Night - 2020ver.', artist:'Sky Band', duration:293};
+  const live = {title:'Sky☆Band 「Bright Night」 Tour', channel:'Concert', duration:295,
+    isOfficial:false, tier:'LIVE', platform:'youtube', score:375, url:'https://youtu.be/live'};
+  const bonus = c => fullLengthBonus(song.title, song.duration, c, song.artist);
+  assert.ok(bonus(live) > 0);
+  assert.ok(bonus({...live,tier:'PV'}) > 0);
+  for (const change of [{title:'Other Band 「Bright Night」'}, {tier:'VIDEO'}, {duration:95},
+      {title:'Sky Band 「Bright Night (2026 ver.)」'}]) assert.equal(bonus({...live,...change}), 0);
+  const art = {...live,title:'Bright Night (2020ver.)',tier:'VIDEO',score:240,url:'https://youtu.be/art'};
+  const api = {async searchAnisongVideos() {
+    return [art,live].map(c=>({...c,score:c.score+bonus(c)}));
+  }};
+  const list = await Array.fromAsync(choices(api, song, undefined, true, ''));
+  assert.deepEqual(list.map(c=>c.url), [live.url,art.url]);
+});
+
 test('local first, no network on local success or offline, pinned then ranked then fallback', async () => {
   let searches = 0;
   const video = id => 'https://www.youtube.com/watch?v=' + id;

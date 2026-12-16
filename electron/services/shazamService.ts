@@ -2576,7 +2576,7 @@ export async function searchAnisongVideos(
   let validCandidates = candidates.filter((c) => c.score >= 0);
   if (fullQuery) {
     // Apply before per-platform truncation so TV edits cannot fill all slots.
-    for (const c of validCandidates) c.score += fullLengthBonus(relevanceTarget, songSeconds, c);
+    for (const c of validCandidates) c.score += fullLengthBonus(title, songSeconds, c, artist);
   }
 
   // Only if ZERO real videos were found anywhere, fall back to at most 1 Topic track

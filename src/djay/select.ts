@@ -45,7 +45,7 @@ export async function* choices(
       .catch(() => []);
     // A high-scoring official TV cut can still outrank a complete performance
     // in the search worker. Try title-matched full versions as a group first.
-    const full = (item: typeof results[number]) => fullLengthBonus(song.title, song.duration, item) > 0;
+    const full = (item: typeof results[number]) => fullLengthBonus(song.title, song.duration, item, song.artist) > 0;
     const ranked = results.sort((a, b) => Number(full(b)) - Number(full(a)) || b.score - a.score).filter(candidate => {
       if (seen.has(candidate.url) || !allowedVideo(candidate.url)) return false;
       seen.add(candidate.url);
