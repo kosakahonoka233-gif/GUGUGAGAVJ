@@ -7,7 +7,7 @@
 ## [v1.3.1] - 2026-12-16
 
 ### 🇯🇵 日本語
-- **新機能：djay Pro OSC 連携による自動 VJ（映像同期＆自動クロスフェード）を追加**（PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
+- **新機能：djay Pro OSC 映像同期連携を追加**（PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
   - 上部ツールバー **`LINK: OFF ⌄`** の右側ドロップダウン内に **`djay Pro (OSC)`** を統合（起動時オフ、`127.0.0.1` UDP 既定ポート `10000` のみ受信、外部依存追加なし）。djay Pro の 1〜4 デッキを A〜D に割り当て、再生・一時停止・シーク・テンポ変更・チャンネル音量・クロスフェーダー（Automix）に映像を自動追従。
   - 曲ごとのローカル動画割り当て・秒単位オフセット・予備ループ・v1.3.0 素材マッチャーからの手動差し替えに対応し、**オンライン検索の初期設定をオフ（OFF）**へ調整。
 - **新機能：Shazam ウィンドウに「YouTube / Bilibili 検索 OFF（曲名のみローカル検索へ送信）」切替を追加**
@@ -18,7 +18,7 @@
 - **謝辞**：素晴らしい djay Pro OSC 連携機能と充実したテストをコントリビュートしてくださった **[@yzhouwang](https://github.com/yzhouwang)** さんに心より感謝いたします🙏
 
 ### 🇨🇳 简体中文
-- **新增 djay Pro OSC 联动自动 VJ（视频同步播放与自动交叉淡化）**（PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
+- **新增 djay Pro OSC 画面同步联动（视频同步播放与交叉淡化）**（PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
   - 收纳于顶栏 **`LINK: OFF ⌄`** 右侧下拉菜单内（默认关闭，仅监听本机 `127.0.0.1` UDP 默认 `10000` 端口，零新增第三方依赖）。映射 djay Pro 1–4 通道至 Deck `A–D`，同步播放、暂停、跳转、变速与通道/交叉推子（含 Automix），支持本地视频绑定、秒级偏移、备用循环及手动接管；**在线搜索默认设为关闭（OFF）**。
 - **Shazam 窗口新增「关闭 YouTube / Bilibili 在线搜片」切换开关**
   - 支持一键切换 `YT/B站搜片: 开` ↔ `仅识曲(传本地)`，关闭后不发任何外网搜片请求，直接把识曲结果自动填入本地素材匹配小窗的搜索框。

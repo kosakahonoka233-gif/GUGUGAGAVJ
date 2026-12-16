@@ -117,7 +117,7 @@
 - **ノートPC向けの軽量＆GPU ハードウェアデコード設計**：Windows の `ANGLE D3D11` / `D3D11VideoDecoder` による GPU ハードウェアデコードとゼロコピー WebGL2 テクスチャ転送、高リフレッシュレート画面でも無駄な描画を行わない **30fps 固定ペーシング**（`1080p30` / `720p30`）、外部出力への GPU H.264 ハードウェアエンコード優先送信、裏処理の別プロセス分離により、16GB メモリのノートPCでも安定・滑らかに動作します。
 
 #### 9. djay Pro と OSC で連携（試験機能）
-- **[djay → Auto VJ](docs/djay-osc.md)** で、同じ PC 上の djay Pro に映像を同期できます（`127.0.0.1` UDP のみ・起動時オフ）。ローカル動画を曲ごとに割り当て、再生・シーク・テンポ変更・Automix に追従します。オンライン検索は初期設定でオフのため、必要な方だけ手動でオンにできます。
+- **[djay Pro OSC 連携](docs/djay-osc.md)**（`LINK: OFF ⌄` メニュー内）で、同じ PC 上の djay Pro に映像を同期できます（`127.0.0.1` UDP のみ・起動時オフ）。ローカル動画を曲ごとに割り当て、再生・シーク・テンポ変更・Automix に追従します。オンライン検索は初期設定でオフのため、必要な方だけ手動でオンにできます。
 
 ### ダウンロード＆インストール
 
@@ -213,7 +213,7 @@ brew install --cask --no-quarantine gugugagavj
 ### [v1.3.1] - 2026-12-16
 
 #### 日本語
-- **新機能：djay Pro OSC 連携による自動 VJ（映像同期＆自動クロスフェード）を追加**（PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
+- **新機能：djay Pro OSC 映像同期連携を追加**（PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
   - ツールバーをすっきり保つため **`LINK: OFF ⌄`** 分割ボタンのドロップダウン内に **`djay Pro (OSC)`** を統合（起動時オフ、`127.0.0.1` UDP 既定ポート `10000` のみ受信）。djay Pro の 1〜4 デッキを A〜D へ割り当て、再生・一時停止・シーク・テンポ変更・チャンネル音量・クロスフェーダー（Automix）に映像を自動追従させます（動画音声は自動ミュート）。
   - 曲ごとのローカル動画割り当て・秒単位オフセット・予備ループ設定・v1.3.0 ローカル素材マッチャーからの手動差し替えに対応。**オンライン検索は初期設定でオフ（OFF）**とし、ローカル運用時に意図せず外部リクエストが飛ばないようにしました。
 - **新機能：Shazam ウィンドウに「YouTube / Bilibili 検索 OFF（曲名のみローカル検索へ送信）」切替を追加**
@@ -222,10 +222,10 @@ brew install --cask --no-quarantine gugugagavj
   - WebGL2 メインシェーダーのインライン展開箇所を **23 箇所 → 5 箇所** へリファクタリングし、`KHR_parallel_shader_compile` による非同期バックグラウンドコンパイルを導入（メインスレッドのシェーダーコンパイル停止 `7,320 ms → 0 ms`）。
   - 多重起動による `localStorage` LevelDB ロック競合（約 5.7 秒停止）を防ぐ単一インスタンスロック（`app.requestSingleInstanceLock`）を追加し、Cookies 読込と MIDI 初期化を非同期／遅延実行へ最適化。あわせて左上の `v1.3.1` バージョンバッジ表示も復元しました。
 - **謝辞 / Special Thanks**
-  - 本バージョンの目玉機能である **djay Pro OSC 自動 VJ 連携**、3 言語 UI、および 39 項目の充実した自動テストをコントリビュートしてくださった **[@yzhouwang](https://github.com/yzhouwang)** さんに心より感謝いたします！また、日々フィードバックや実機検証を寄せてくださる VJ コミュニティの皆さまにも深く御礼申し上げます🙏
+  - 本バージョンの目玉機能である **djay Pro OSC 映像同期連携**、3 言語 UI、および 39 項目の充実したテストをコントリビュートしてくださった **[@yzhouwang](https://github.com/yzhouwang)** さんに心より感謝いたします！また、日々フィードバックや実機検証を寄せてくださる VJ コミュニティの皆さまにも深く御礼申し上げます🙏
 
 #### 简体中文
-- **新功能：新增 djay Pro OSC 自动 VJ 联动（播放同步与自动交叉淡化）**（PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
+- **新功能：新增 djay Pro OSC 画面同步联动（播放同步与交叉淡化）**（PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
   - 将 **`djay Pro (OSC)`** 优雅收纳进顶栏 **`LINK: OFF ⌄`** 分裂按钮的右侧下拉菜单中（默认关闭，仅监听本机 `127.0.0.1` UDP 默认 `10000` 端口）。自动将 djay Pro 的 1–4 通道映射到 Deck `A–D`，跟随播放、暂停、跳转、变速与推子/Automix 自动混合（视频默认静音）。
   - 支持曲目绑定本地视频与时间偏移、备用循环及无缝兼容 `v1.3.0` 本地素材匹配小窗；**在线搜索默认设为关闭（OFF）**，防止纯本地演出意外外连。
 - **新功能：Shazam 窗口新增「关闭 YouTube / Bilibili 在线搜片（仅识曲并直传本地搜索框）」开关**
@@ -234,7 +234,7 @@ brew install --cask --no-quarantine gugugagavj
   - 重构 WebGL2 主着色器将 `sampleDeckWithFx` 内联调用从 **23 处精简至 5 处**，并接入 `KHR_parallel_shader_compile` 后台异步编译链接（主线程同步编译卡顿从 **7,320 ms 降至 0 ms**）。
   - 新增 `app.requestSingleInstanceLock()` 单实例锁彻底杜绝多开抢占 `localStorage` LevelDB 导致的 5.7 秒假死；将 Cookies 导入与 MIDI 枚举改为后台异步/延迟执行，并恢复左上角 `v1.3.1` 版本号显示。
 - **特别致谢**
-  - 衷心感谢社区贡献者 **[@yzhouwang](https://github.com/yzhouwang)** 为本项目贡献了如此高质量的 **djay Pro OSC 自动 VJ 联动** 实现、三语文档与 39 项自动化测试，也感谢所有参与测试与反馈的 VJ 伙伴们！🙏
+  - 衷心感谢社区贡献者 **[@yzhouwang](https://github.com/yzhouwang)** 为本项目贡献了如此高质量的 **djay Pro OSC 画面同步联动** 实现、三语文档与 39 项自动化测试，也感谢所有参与测试与反馈的 VJ 伙伴们！🙏
 
 ---
 
