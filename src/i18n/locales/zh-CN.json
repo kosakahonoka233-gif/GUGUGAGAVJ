@@ -2,7 +2,7 @@
   "app": {
     "title": "GUGUGAGAVJ",
     "subtitle": "实时视觉混音演出台",
-    "phaseBadge": "v1.3.0"
+    "phaseBadge": "v1.3.1"
   },
   "djay": {
     "refresh": "已收到时间信号。如已载入歌曲，请在 djay 中停止并重新启动 OSC，以重新发送曲名。",

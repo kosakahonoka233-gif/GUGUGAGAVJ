@@ -8,7 +8,7 @@ import { emptyFrame, ids, mixPair, songKey, transport, type DjayFrame } from './
 import { choices, type Mapping, type Preferences, type VideoChoice } from './select';
 
 const STORAGE = 'djay-osc-v1';
-const defaults: Preferences = { port: 10000, online: true, songs: {}, fallback: '' };
+const defaults: Preferences = { port: 10000, online: false, songs: {}, fallback: '' };
 function readPrefs(): Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE) || '{}');

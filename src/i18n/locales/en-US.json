@@ -2,7 +2,7 @@
   "app": {
     "title": "GUGUGAGAVJ",
     "subtitle": "Live Visual Mixing Studio",
-    "phaseBadge": "v1.3.0"
+    "phaseBadge": "v1.3.1"
   },
   "djay": {
     "refresh": "Timing received. For tracks already loaded, stop and start OSC in djay to resend their titles.",

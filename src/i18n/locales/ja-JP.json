@@ -2,7 +2,7 @@
   "app": {
     "title": "ググガガVJ",
     "subtitle": "ライブ VJ ミキサー",
-    "phaseBadge": "v1.3.0"
+    "phaseBadge": "v1.3.1"
   },
   "djay": {
     "refresh": "タイミングを受信中です。すでに曲を読み込んでいる場合は、djay の OSC を一度停止して再開すると曲名が再送されます。",

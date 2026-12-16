@@ -24,7 +24,7 @@
     <a href="#中文说明"><strong>简体中文</strong></a> ·
     <a href="#更新履歴--版本更新日志"><strong>更新履歴 / Changelog</strong></a> ·
     <a href="./CONTRIBUTING.md"><strong>コントリビューション / 参与贡献</strong></a> ·
-    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.3.0)</strong></a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.3.1)</strong></a>
   </p>
   <p>
     <code>Electron 33</code> · <code>React 18</code> · <code>TypeScript</code> · <code>WebGL 2.0 (GLSL ES 3.00)</code> · <code>Web Audio API</code> · <code>Web MIDI</code> · <code>Pro DJ Link</code> · <code>ShazamIO</code>
@@ -117,12 +117,12 @@
 - **ノートPC向けの軽量＆GPU ハードウェアデコード設計**：Windows の `ANGLE D3D11` / `D3D11VideoDecoder` による GPU ハードウェアデコードとゼロコピー WebGL2 テクスチャ転送、高リフレッシュレート画面でも無駄な描画を行わない **30fps 固定ペーシング**（`1080p30` / `720p30`）、外部出力への GPU H.264 ハードウェアエンコード優先送信、裏処理の別プロセス分離により、16GB メモリのノートPCでも安定・滑らかに動作します。
 
 #### 9. djay Pro と OSC で連携（試験機能）
-- **[djay → Auto VJ](docs/djay-osc.md)** で、同じ PC 上の djay Pro に映像を同期できます。ローカル動画を曲ごとに割り当て、再生・シーク・テンポ変更・Automix に追従します。オンライン検索は設定で無効にできます。
+- **[djay → Auto VJ](docs/djay-osc.md)** で、同じ PC 上の djay Pro に映像を同期できます（`127.0.0.1` UDP のみ・起動時オフ）。ローカル動画を曲ごとに割り当て、再生・シーク・テンポ変更・Automix に追従します。オンライン検索は初期設定でオフのため、必要な方だけ手動でオンにできます。
 
 ### ダウンロード＆インストール
 
 #### Windows 64-bit（インストール不要版）
-Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.3.0_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
+Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.3.1_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4 対応）
 
@@ -145,7 +145,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方法 3：`.dmg` をブラウザから手動ダウンロードする場合**
-1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.3.0-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
+1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.3.1-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
 2. 初回起動時に警告が出た場合は、ターミナルで以下の1行を実行してください（次回以降はダブルクリックで起動できます）：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -168,12 +168,12 @@ brew install --cask --no-quarantine gugugagavj
 6. **磨砂玻璃 Now Playing 卡片（1:1 双屏同步）**：默认自动跟随主播放轨道（Mix 模式占比 > 50%），支持原地手动编辑曲名/艺人、默认 50% 磨砂透明度与浅/深色调可调、自由拖动缩放与隐藏。
 7. **独立「图片图层」多图透明 PNG 悬浮窗**：按钮位于主监视器「黑场」旁，不占用视频轨道；支持一次导入多张透明 PNG/GIF/图片，自由排序、调透明度/缩放/旋转/混合模式，在浮窗或主画面直接拖动缩放并 1:1 同步至外接大屏。
 8. **Web MIDI 硬件控制器 + 多声卡 CUE 耳机监听**：支持多设备热插拔、4 套出厂自动预设（`KORG nanoKONTROL2` / `AKAI MIDImix` / `Numark DJ2GO2 Touch` / `AKAI LPD8`）、一键 MIDI Learn 与双向 LED 灯效同步；Web Audio `setSinkId()` 独立分流舞台主输出与耳机监听。
-9. **[djay Pro OSC 联动（实验功能）](docs/djay-osc.md)** 可为曲目指定本地视频，跟随同一台电脑上的 djay Pro 播放、跳转、变速和 Automix 淡入淡出。在线搜索可在 djay 面板中关闭。
+9. **[djay Pro OSC 联动（实验功能）](docs/djay-osc.md)**：默认关闭、仅监听本机 `127.0.0.1` UDP，可为曲目指定本地视频，自动跟随同一台电脑上的 djay Pro 播放、跳转、变速与 Automix 交叉淡化；在线搜索默认关闭，需要时可在 djay 面板手动开启。
 
 ### 下载与安装（Windows & macOS）
 
 #### Windows 64-bit（绿色免安装）
-无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.3.0_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
+无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.3.1_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4）
 
@@ -196,7 +196,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方式 3：浏览器手动下载 `.dmg`**
-1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.3.0-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
+1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.3.1-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
 2. 首次打开若被系统拦截，在终端执行一次以下命令即可永久放行：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -209,6 +209,24 @@ brew install --cask --no-quarantine gugugagavj
 
 <a id="更新履歴--版本更新日志"></a>
 ## 更新履歴 / 版本更新日志
+
+### [v1.3.1] - 2026-12-16
+
+#### 日本語
+- **新機能：djay Pro OSC 連携による自動 VJ（映像同期＆自動クロスフェード）を追加**（コントリビューション：[@yzhouwang](https://github.com/yzhouwang) · PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
+  - 上部ツールバーに **`djay`** パネルを追加（起動時オフ、`127.0.0.1` UDP 既定ポート `10000` のみ受信）。djay Pro の 1〜4 デッキを A〜D へ割り当て、再生・一時停止・シーク・テンポ変更・チャンネル音量・クロスフェーダー（Automix を含む）に映像を自動追従させます（動画音声は自動ミュート）。
+  - 曲ごとにローカル動画とオフセット秒数を事前保存でき、未一致時の予備ループ設定や v1.3.0 ローカル素材マッチャーからの手動差し替え（該当デッキのみ一時手動優先）にも対応。
+  - **オンライン検索は初期設定でオフ（OFF）**：ローカル素材だけで運用する際に意図せず外部リクエストが飛ばないよう、必要な場合のみチェックをオンにする設計へ調整しました。
+  - オーディオエンジン初回フェード時の無音化改善、Windows / macOS 両環境での単体テスト・Electron 統合テスト検証も実施済み。
+
+#### 简体中文
+- **新功能：新增 djay Pro OSC 自动 VJ 联动（播放同步与自动交叉淡化）**（特别鸣谢社区贡献者 [@yzhouwang](https://github.com/yzhouwang) · PR [#2](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/pull/2)）
+  - 顶栏新增 **`djay`** 面板（默认关闭，仅监听本机 `127.0.0.1` UDP 默认 `10000` 端口）。自动将 djay Pro 的 1–4 通道映射到 Deck `A–D`，跟随播放、暂停、跳转、变速与推子/Automix 自动混合（视频默认静音，声音交由 djay Pro）。
+  - 支持提前为曲目绑定本地视频与时间偏移秒数、设置备用循环素材，并无缝兼容 `v1.3.0` 本地素材匹配小窗（手动发片至某通道即自动转为该通道手动接管）。
+  - **在线搜索默认设为关闭（OFF）**：避免纯本地演出时意外触发外网请求，需要联网兜底的用户可在 djay 面板手动勾选开启。
+  - 同步优化静音片段首帧防爆音与小窗口顶栏排布，已完成 Windows / macOS 双端测试与打包发布。
+
+---
 
 ### [v1.3.0] - 2026-12-16
 
