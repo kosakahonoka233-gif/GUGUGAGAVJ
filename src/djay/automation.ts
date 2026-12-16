@@ -3,7 +3,7 @@ import type { DeckId } from '../types/vj';
 import { useVJStore } from '../store/useVJStore';
 import { videoRegistry } from '../engine/videoRegistry';
 import { trackSenseManager } from '../engine/TrackSenseManager';
-import { clocks } from './clock';
+import { clocks, correction } from './clock';
 import { emptyFrame, ids, mixPair, songKey, transport, type DjayFrame } from './model';
 import { choices, type Mapping, type Preferences, type VideoChoice } from './select';
 
@@ -27,6 +27,8 @@ interface Slot {
   retried?: boolean;
   retryAt?: number;
   lastSeek: number;
+  lastTarget?: number;
+  reposition?: boolean;
   started: number;
 }
 function idle(): Slot {
@@ -96,17 +98,32 @@ function sync(id: DeckId, slot: Slot, now: number) {
   }
   const offset = useDjay.getState().prefs.songs[slot.key]?.offset || 0;
   const { target, rate, playing } = transport(frame.decks[id], offset, video.duration);
-  if (video.isPlaying !== playing || Math.abs(video.playbackRate - rate) > 0.001) {
-    store.updateDeck(id, { isPlaying: playing, playbackRate: rate });
-  }
   const clock = clocks.get(id);
-  const remux = video.needsRemux || video.sourceUrl.includes('/mux?');
-  if (!clock || clock.source !== slot.source || target === null || clock.busy()) return;
-  // Avoid repeatedly restarting an FFmpeg mux while it catches up after a seek.
-  if (now - slot.lastSeek < (remux ? 4000 : 300)) return;
-  if (Math.abs(clock.time() - target) > (remux ? 2 : playing ? 0.32 : 0.07)) {
-    clock.seek(target);
-    slot.lastSeek = now;
+  const element = videoRegistry.get(id);
+  let playbackRate = rate;
+  // Track djay even while the decoder is busy. Time spent buffering is not
+  // a cue jump, but a real scrub during buffering must still be applied.
+  if (target !== null) {
+    if (slot.lastTarget === undefined || Math.abs(target - slot.lastTarget) > 0.75) slot.reposition = true;
+    slot.lastTarget = target;
+  }
+  if (clock && clock.source === slot.source && target !== null && !clock.busy() &&
+      element && element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+    const server = clock.serverSeek();
+    let buffered = video.sourceType === 'local';
+    for (let i = 0; !server && !buffered && i < element.buffered.length; i++) {
+      buffered = element.buffered.start(i) <= target && element.buffered.end(i) >= target + 0.25;
+    }
+    const plan = correction(target - clock.time(), playing, server, buffered, !!slot.reposition, now - slot.lastSeek);
+    if (now - slot.lastSeek >= 300) slot.reposition = false;
+    if (plan.seek) {
+      clock.seek(target);
+      slot.lastSeek = now;
+    }
+    playbackRate = Math.max(0.5, Math.min(2, rate * plan.speed));
+  }
+  if (video.isPlaying !== playing || Math.abs(video.playbackRate - playbackRate) > 0.002) {
+    store.updateDeck(id, { isPlaying: playing, playbackRate });
   }
 }
 
@@ -147,6 +164,7 @@ async function load(id: DeckId, slot: Slot) {
         slot.label = local ? media.fileName : media.title;
         slot.source = media.streamUrl;
         slot.lastSeek = -Infinity;
+        slot.lastTarget = undefined;
         const duration = local ? 0 : media.duration || 0;
         const current = frame.decks[id];
         useVJStore.getState().setDeckSource(id, local ? 'local' : media.provider,

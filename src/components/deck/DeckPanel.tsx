@@ -1005,10 +1005,11 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
       time: () => seekOffsetRef.current + (videoRef.current?.currentTime || 0),
       busy: () => isScrubbingRef.current || !!videoRef.current?.seeking ||
         (pendingSeekRef.current && Date.now() < seekGraceUntilRef.current),
+      serverSeek: () => isServerSeekable && !isNativeCachedRef.current,
       seek: seconds => scrubToTimeRef.current(seconds, true),
     });
     return () => { clocks.delete(deckId); };
-  }, [deckId, deck.sourceUrl]);
+  }, [deckId, deck.sourceUrl, isServerSeekable]);
 
   // Bind relative MIDI jog-wheel scrubbing (e.g., Numark DJ2GO2 Touch CC 6)
   // Coalesce high-frequency platter ticks (~100Hz) so video seeking stays smooth & accurate

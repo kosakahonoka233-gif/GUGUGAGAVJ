@@ -6,6 +6,22 @@ import { packet, bundle } from './osc.cjs';
 import { readPacket, decodeText, DjayReceiver } from '../electron/services/djayOsc.ts';
 import { mixPair, transport, emptyFrame, emptyDeck, songKey } from '../src/djay/model.ts';
 import { choices } from '../src/djay/select.ts';
+import { correction } from '../src/djay/clock.ts';
+
+test('stream drift converges without repeated FFmpeg restarts', () => {
+  for (const lag of [1.6, 3, 4.5]) {
+    const plan = correction(lag, true, true, false, false, 5000);
+    assert.equal(plan.seek, false);
+    assert.ok(plan.speed > 1 && plan.speed <= 1.1);
+  }
+  assert.ok(correction(-0.2, true, false, false, false, 5000).speed < 1);
+  assert.equal(correction(1.6, true, false, true, false, 5000).seek, true);
+  assert.equal(correction(1.6, true, false, false, false, 5000).seek, false);
+  assert.equal(correction(1.6, false, true, false, false, 5000).seek, true);
+  assert.equal(correction(10, true, true, false, true, 5000).seek, true);
+  assert.equal(correction(10, true, true, false, true, 100).seek, false);
+  assert.deepEqual(correction(0.03, true, false, true, false, 5000), {seek:false,speed:1});
+});
 
 test('OSC scalars, nested bundles, mixer values and unloading', () => {
   const frame = emptyFrame();
