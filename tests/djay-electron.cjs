@@ -70,6 +70,20 @@ async function test() {
   assert.equal(await js(a + '.playbackRate'), 1.05);
   await until('document.querySelectorAll("button[title=Mute] svg.lucide-volume-x").length >= 2', 'both decks muted');
   const fader = 'Number(document.querySelector(".vj-crossfader").value)';
+  // Force a real decoder-readiness gap after program has drawn A, then
+  // reverse the fade with B buffering. Both textures must stay in the mix.
+  const hold = async (video, amount) => {
+    await js('Object.defineProperty(' + video + ', "readyState", {configurable:true,value:1})');
+    try {
+      send(msg(1, 'playback/playing', 1), msg(2, 'playback/playing', 1), cross(amount));
+      await until(fader + '===' + amount, 'retained program frame at ' + amount);
+    } finally {
+      await js('delete ' + video + '.readyState');
+    }
+  };
+  await sleep(250);
+  await hold(a, .04);
+  await hold(b, .16);
   send(msg(1, 'playback/playing', 1), msg(2, 'playback/playing', 1), cross(.75));
   await until('!' + a + '.paused && !' + b + '.paused && ' + fader + '===0.75', 'play and crossfade');
   send(packet('mixer/turntable2/lineFader', 0));

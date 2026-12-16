@@ -205,7 +205,11 @@ function follow(now: number) {
     if (slot.stage === 'pending' && now - slot.started >= 350) void load(id, slot);
     if (slot.stage !== 'ready' && slot.stage !== 'fallback') continue;
     sync(id, slot, now);
-    if (slot.source === useVJStore.getState().decks[id].sourceUrl && videoRegistry.hasReadyFrame(id)) {
+    // The decoder may temporarily have no data while WebGL still has the
+    // correct frame. Dropping that deck would cut straight to its partner.
+    const video = useVJStore.getState().decks[id];
+    if (video.djay && slot.source && slot.source === video.sourceUrl &&
+        (videoRegistry.hasReadyFrame(id) || videoRegistry.heldVideoSource?.(id) === slot.source)) {
       ready.push(id);
     }
   }
