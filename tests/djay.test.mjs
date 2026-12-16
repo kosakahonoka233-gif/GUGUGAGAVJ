@@ -95,11 +95,16 @@ test('full-length matching respects song identity, short edits and provider fall
   for (const c of [{duration:108}, {duration:0}, {duration:600}, {title:'Different Song'},
       {channel:'Band - Topic'}, {title:'夜の光 (Audio)'}]) assert.equal(bonus(c), 0);
   for (const duration of [0,95,132]) assert.equal(fullLengthBonus(song.title, duration, mv), 0);
+  for (const [title, other] of [['Hero','Heroine'], ['光','光るなら']]) {
+    assert.equal(fullLengthBonus(title, 225, {...mv,title:other}), 0);
+    assert.ok(fullLengthBonus(title, 225, {...mv,title:'Band「'+title+'」'}) > 0);
+  }
   const url = id => 'https://www.youtube.com/watch?v=' + id;
   const results = [
-    {...mv, platform:'bilibili', duration:95, score:510, url:'https://www.bilibili.com/video/BV1234567890'},
+    {...mv, platform:'bilibili', duration:95, score:700, url:'https://www.bilibili.com/video/BV1234567890'},
     {...mv, platform:'youtube', score:240, url:url('first')},
     {...mv, platform:'youtube', score:230, url:url('second')},
+    {...mv, platform:'youtube', score:220, url:url('third')},
   ];
   const api = {async searchAnisongVideos(...args) {
     assert.equal(args[4], 225);

@@ -43,16 +43,20 @@ export async function* choices(
     const seen = new Set([mapping?.url]);
     const results = await api.searchAnisongVideos(song.title, song.artist, undefined, song.album, song.duration)
       .catch(() => []);
-    const ranked = results.sort((a, b) => b.score - a.score).filter(candidate => {
+    // A high-scoring official TV cut can still outrank a complete performance
+    // in the search worker. Try title-matched full versions as a group first.
+    const full = (item: typeof results[number]) => fullLengthBonus(song.title, song.duration, item) > 0;
+    const ranked = results.sort((a, b) => Number(full(b)) - Number(full(a)) || b.score - a.score).filter(candidate => {
       if (seen.has(candidate.url) || !allowedVideo(candidate.url)) return false;
       seen.add(candidate.url);
       return true;
     });
-    // Keep the highest score first. A provider outage should not block every retry.
-    const preferFull = ranked[1] && fullLengthBonus(song.title, song.duration, ranked[1]);
-    const alternate = ranked.findIndex(item => item.platform !== ranked[0].platform &&
-      (!preferFull || fullLengthBonus(song.title, song.duration, item) > 0));
-    if (alternate > 1) ranked.splice(1, 0, ...ranked.splice(alternate, 1));
+    // Retain one chance on the other provider, even if only a TV cut works.
+    const alternate = ranked.findIndex(item => item.platform !== ranked[0].platform);
+    if (alternate > 1) {
+      const index = full(ranked[1]) && !full(ranked[alternate]) ? 2 : 1;
+      ranked.splice(index, 0, ...ranked.splice(alternate, 1));
+    }
     for (const candidate of ranked.slice(0, 3)) yield { url: candidate.url };
   }
   if (fallback && fallback !== mapping?.file) yield { file: fallback, fallback: true };

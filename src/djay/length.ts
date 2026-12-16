@@ -16,7 +16,12 @@ export function fullLengthBonus(title: string, seconds: number, candidate: Candi
       !Number.isFinite(candidate.duration) || candidate.duration <= 0 ||
       !compact(candidate.title).includes(song) ||
       / - Topic$/i.test(candidate.channel) ||
-      /\b(?:audio|lyrics?|karaoke|trailer|teaser|cover)\b|歌ってみた|試聴|カラオケ/i.test(candidate.title)) return 0;
+      /\b(?:audio|lyrics?|karaoke|trailer|teaser|cover|hi-res|flac|ost)\b|歌ってみた|試聴|カラオケ|歌詞付き/i.test(candidate.title)) return 0;
+  // A shared artist and a similar duration do not make Heroine a match for Hero.
+  if (song.length <= 4 || /^[a-z0-9]+$/i.test(title.trim())) {
+    const words = candidate.title.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    if (!words.includes(song)) return 0;
+  }
   const delta = Math.abs(candidate.duration - seconds);
   if (delta > Math.max(18, seconds * 0.12)) return 0;
   // Offset the recognition worker's preference for 90-second creditless
