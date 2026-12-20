@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO="kosakahonoka233-gif/GUGUGAGAVJ"
-FALLBACK_VERSION="1.3.1"
+FALLBACK_VERSION="1.3.2"
 APP_NAME="GUGUGAGAVJ.app"
 INSTALL_DIR="/Applications"
 

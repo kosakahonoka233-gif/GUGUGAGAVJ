@@ -13,6 +13,7 @@ import { ImageLayersWindow } from './components/layers/ImageLayersWindow';
 import { OutputReceiver } from './engine/outputSync';
 import { midiManager } from './engine/MidiManager';
 import { trackSenseManager } from './engine/TrackSenseManager';
+import { customFxManager } from './engine/CustomFxManager';
 import { StageOverlayLayer } from './components/master/StageOverlayLayer';
 
 const OutputWindowView: React.FC = () => {
@@ -73,9 +74,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!isMainApp) return;
     trackSenseManager.init();
-    // Defer Web MIDI hardware enumeration slightly past first paint so startup feels instant
+    // Defer Web MIDI hardware enumeration & Custom FX manifest load slightly past first paint
     const midiTimer = window.setTimeout(() => {
       void midiManager.init();
+      void customFxManager.init();
     }, 350);
     return () => {
       window.clearTimeout(midiTimer);

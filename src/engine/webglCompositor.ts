@@ -15,6 +15,14 @@ import {
 } from './shaders';
 import { videoRegistry } from './videoRegistry';
 import { trackSenseManager } from './TrackSenseManager';
+import { customFxManager } from './CustomFxManager';
+import {
+  formatShaderCompileError,
+  LUMA_MATTE_TRANSITION_FRAGMENT_SHADER,
+  STINGER_ALPHA_TRANSITION_FRAGMENT_SHADER,
+  transpileCustomShader,
+} from './customShaderCompiler';
+import type { CustomFxItem, CustomFxParamDef } from '../types/customFx';
 
 const DECK_IDS: DeckId[] = ['A', 'B', 'C', 'D'];
 
@@ -104,6 +112,17 @@ interface PostUniforms {
   resolution: WebGLUniformLocation | null;
 }
 
+interface CachedCustomProgram {
+  version: number;
+  status: 'compiling' | 'ready' | 'error';
+  program: WebGLProgram | null;
+  vs: WebGLShader | null;
+  fs: WebGLShader | null;
+  vao: WebGLVertexArrayObject | null;
+  headerLineCount: number;
+  uniformLocs: Map<string, WebGLUniformLocation | null>;
+}
+
 export class WebGLCompositor {
   private canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext;
@@ -122,6 +141,24 @@ export class WebGLCompositor {
   private fboTex: WebGLTexture;
   private fboWidth = 0;
   private fboHeight = 0;
+
+  // Lazy Ping-Pong FBO + Transition FBOs + Video Matte texture (0 VRAM allocated when unused)
+  private pingFbo: WebGLFramebuffer | null = null;
+  private pingTex: WebGLTexture | null = null;
+  private pingWidth = 0;
+  private pingHeight = 0;
+  private fromFbo: WebGLFramebuffer | null = null;
+  private fromTex: WebGLTexture | null = null;
+  private toFbo: WebGLFramebuffer | null = null;
+  private toTex: WebGLTexture | null = null;
+  private transFboWidth = 0;
+  private transFboHeight = 0;
+  private matteTex: WebGLTexture | null = null;
+  private matteTexWidth = 0;
+  private matteTexHeight = 0;
+  private matteInitialized = false;
+  private customPrograms = new Map<string, CachedCustomProgram>();
+  private frameIndex = 0;
 
   private uniforms: CompositorUniforms | null = null;
   private postUniforms: PostUniforms | null = null;
@@ -220,6 +257,7 @@ export class WebGLCompositor {
     this.canvas.addEventListener('webglcontextlost', this.handleContextLost);
     videoRegistry.ensureOffscreenListener();
     videoRegistry.heldVideoSource = this.heldVideoSource;
+    customFxManager.registerLiveTestCompiler(this.testCompileDraftShader);
   }
 
   private heldVideoSource = (id: DeckId) => this.lastUploadedVideoUrl[DECK_IDS.indexOf(id)];
@@ -433,6 +471,299 @@ export class WebGLCompositor {
     this.fboHeight = height;
   }
 
+  private ensurePingFbo(width: number, height: number): void {
+    const gl = this.gl;
+    if (!this.pingFbo || !this.pingTex) {
+      const fbo = gl.createFramebuffer();
+      const tex = gl.createTexture();
+      if (!fbo || !tex) throw new Error('Failed to allocate ping-pong FBO');
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.pingFbo = fbo;
+      this.pingTex = tex;
+      this.pingWidth = width;
+      this.pingHeight = height;
+      return;
+    }
+    if (this.pingWidth !== width || this.pingHeight !== height) {
+      gl.bindTexture(gl.TEXTURE_2D, this.pingTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      this.pingWidth = width;
+      this.pingHeight = height;
+    }
+  }
+
+  private ensureTransitionFbos(width: number, height: number): void {
+    const gl = this.gl;
+    if (!this.fromFbo || !this.fromTex || !this.toFbo || !this.toTex) {
+      const make = () => {
+        const fbo = gl.createFramebuffer();
+        const tex = gl.createTexture();
+        if (!fbo || !tex) throw new Error('Failed to allocate transition FBO');
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { fbo, tex };
+      };
+      const a = make();
+      const b = make();
+      this.fromFbo = a.fbo;
+      this.fromTex = a.tex;
+      this.toFbo = b.fbo;
+      this.toTex = b.tex;
+      this.transFboWidth = width;
+      this.transFboHeight = height;
+      return;
+    }
+    if (this.transFboWidth !== width || this.transFboHeight !== height) {
+      gl.bindTexture(gl.TEXTURE_2D, this.fromTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindTexture(gl.TEXTURE_2D, this.toTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      this.transFboWidth = width;
+      this.transFboHeight = height;
+    }
+  }
+
+  private disposeCustomProgramEntry(entry: CachedCustomProgram): void {
+    const gl = this.gl;
+    if (entry.vs) gl.deleteShader(entry.vs);
+    if (entry.fs) gl.deleteShader(entry.fs);
+    if (entry.vao) gl.deleteVertexArray(entry.vao);
+    if (entry.program) gl.deleteProgram(entry.program);
+    entry.vs = null;
+    entry.fs = null;
+    entry.vao = null;
+    entry.program = null;
+  }
+
+  private getCustomUniformLoc(
+    entry: CachedCustomProgram,
+    name: string
+  ): WebGLUniformLocation | null {
+    if (entry.uniformLocs.has(name)) {
+      return entry.uniformLocs.get(name) ?? null;
+    }
+    if (!entry.program) return null;
+    const loc = this.gl.getUniformLocation(entry.program, name);
+    entry.uniformLocs.set(name, loc);
+    return loc;
+  }
+
+  private finalizeCustomProgram(
+    entry: CachedCustomProgram,
+    reportFxId?: string
+  ): CachedCustomProgram | null {
+    const gl = this.gl;
+    if (!entry.program || !entry.vs || !entry.fs || !this.vbo) return null;
+
+    if (this.parallelCompileExt) {
+      const done = gl.getProgramParameter(
+        entry.program,
+        this.parallelCompileExt.COMPLETION_STATUS_KHR
+      );
+      if (!done) return null;
+    }
+
+    const fsOk = gl.getShaderParameter(entry.fs, gl.COMPILE_STATUS);
+    const fsLog = fsOk ? '' : gl.getShaderInfoLog(entry.fs) || '';
+    const linkOk = fsOk && gl.getProgramParameter(entry.program, gl.LINK_STATUS);
+    const linkLog = linkOk ? '' : gl.getProgramInfoLog(entry.program) || '';
+
+    gl.deleteShader(entry.vs);
+    gl.deleteShader(entry.fs);
+    entry.vs = null;
+    entry.fs = null;
+
+    if (!fsOk || !linkOk) {
+      const formatted = formatShaderCompileError(fsLog || linkLog, entry.headerLineCount);
+      gl.deleteProgram(entry.program);
+      entry.program = null;
+      entry.status = 'error';
+      if (reportFxId) {
+        customFxManager.reportCompileState(reportFxId, 'error', formatted);
+      }
+      return null;
+    }
+
+    const vao = gl.createVertexArray();
+    if (!vao) {
+      gl.deleteProgram(entry.program);
+      entry.program = null;
+      entry.status = 'error';
+      if (reportFxId) {
+        customFxManager.reportCompileState(reportFxId, 'error', 'Failed to allocate VAO.');
+      }
+      return null;
+    }
+
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    const posLoc = gl.getAttribLocation(entry.program, 'aPosition');
+    if (posLoc >= 0) {
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+    }
+    gl.bindVertexArray(null);
+
+    entry.vao = vao;
+    entry.status = 'ready';
+    if (reportFxId) {
+      customFxManager.reportCompileState(reportFxId, 'ready', null);
+    }
+    return entry;
+  }
+
+  private getOrCompileCustomProgram(
+    cacheKey: string,
+    version: number,
+    fragmentSource: string,
+    headerLineCount: number,
+    reportFxId?: string
+  ): CachedCustomProgram | null {
+    const existing = this.customPrograms.get(cacheKey);
+    if (existing && existing.version === version) {
+      if (existing.status === 'ready') return existing;
+      if (existing.status === 'error') return null;
+      return this.finalizeCustomProgram(existing, reportFxId);
+    }
+
+    if (existing) {
+      this.disposeCustomProgramEntry(existing);
+      this.customPrograms.delete(cacheKey);
+    }
+
+    const gl = this.gl;
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    const program = gl.createProgram();
+    if (!vs || !fs || !program) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      if (program) gl.deleteProgram(program);
+      return null;
+    }
+
+    gl.shaderSource(vs, POSTPROCESS_VERTEX_SHADER);
+    gl.compileShader(vs);
+    gl.shaderSource(fs, fragmentSource);
+    gl.compileShader(fs);
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+
+    const entry: CachedCustomProgram = {
+      version,
+      status: 'compiling',
+      program,
+      vs,
+      fs,
+      vao: null,
+      headerLineCount,
+      uniformLocs: new Map(),
+    };
+    this.customPrograms.set(cacheKey, entry);
+    if (reportFxId) {
+      customFxManager.reportCompileState(reportFxId, 'compiling', null);
+    }
+
+    // If KHR_parallel_shader_compile is unavailable, finalize immediately; otherwise check non-blocking
+    return this.finalizeCustomProgram(entry, reportFxId);
+  }
+
+  private bindCustomParamUniforms(
+    entry: CachedCustomProgram,
+    itemId: string,
+    params: CustomFxParamDef[]
+  ): void {
+    const gl = this.gl;
+    const values = customFxManager.getParamValues(itemId);
+    for (const p of params) {
+      const loc = this.getCustomUniformLoc(entry, p.name);
+      if (!loc) continue;
+      const val = values[p.name] ?? p.defaultValue;
+      if (p.type === 'float') {
+        gl.uniform1f(loc, typeof val === 'number' ? val : Number(p.defaultValue) || 0);
+      } else if (p.type === 'bool') {
+        gl.uniform1i(loc, val ? 1 : 0);
+      } else if (p.type === 'color') {
+        const arr = Array.isArray(val) ? val : [1, 1, 1, 1];
+        gl.uniform4f(loc, arr[0] ?? 1, arr[1] ?? 1, arr[2] ?? 1, arr[3] ?? 1);
+      }
+    }
+  }
+
+  /**
+   * Synchronous live WebGL2 compile verifier invoked only when the user clicks "Test Compile"
+   * inside Custom FX Studio. Always frees temporary GL objects immediately.
+   */
+  private testCompileDraftShader = (
+    kind: 'filter-shader' | 'transition-shader',
+    code: string
+  ): { ok: boolean; error: string | null; params: CustomFxParamDef[] } => {
+    const transpiled = transpileCustomShader(code, kind);
+    if (transpiled.safetyError) {
+      return { ok: false, error: transpiled.safetyError, params: [] };
+    }
+
+    const gl = this.gl;
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    const prog = gl.createProgram();
+    if (!vs || !fs || !prog) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      if (prog) gl.deleteProgram(prog);
+      return { ok: false, error: 'WebGL2 shader allocation failed.', params: transpiled.params };
+    }
+
+    try {
+      gl.shaderSource(vs, POSTPROCESS_VERTEX_SHADER);
+      gl.compileShader(vs);
+      gl.shaderSource(fs, transpiled.fragmentSource);
+      gl.compileShader(fs);
+      if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(fs) || 'Fragment shader compile error.';
+        return {
+          ok: false,
+          error: formatShaderCompileError(log, transpiled.headerLineCount),
+          params: transpiled.params,
+        };
+      }
+
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        const log = gl.getProgramInfoLog(prog) || 'Program link error.';
+        return {
+          ok: false,
+          error: formatShaderCompileError(log, transpiled.headerLineCount),
+          params: transpiled.params,
+        };
+      }
+
+      return { ok: true, error: null, params: transpiled.params };
+    } finally {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.deleteProgram(prog);
+    }
+  };
+
   start(): void {
     if (this.rafId !== null || this.destroyed) return;
     const now = performance.now();
@@ -561,18 +892,95 @@ export class WebGLCompositor {
       return;
     }
     const { decks, master } = state;
+    this.frameIndex++;
     const elapsedSec = (now - this.startTs) * 0.001;
     const isBlackout = master.blackout || master.masterOpacity <= 0.0001;
     const hasBeatFx =
       !isBlackout && trackSenseManager.sampleBeatFxUniforms(now, this.beatFxArr);
-    const useMasterPass =
-      !isBlackout && (hasActiveFilters(master.activeFilters) || hasBeatFx);
 
-    if (useMasterPass) {
+    // Resolve active custom filters (0 extra cost when none enabled)
+    const readyCustomFilters: Array<{
+      item: CustomFxItem;
+      entry: CachedCustomProgram;
+      params: CustomFxParamDef[];
+    }> = [];
+    if (!isBlackout) {
+      const enabledIds = customFxManager.getEnabledFilterIds();
+      for (const fxId of enabledIds) {
+        const item = customFxManager.getItemById(fxId);
+        if (!item || item.kind !== 'filter-shader') continue;
+        const transpiled = customFxManager.getTranspiled(fxId);
+        if (!transpiled || transpiled.safetyError || !transpiled.fragmentSource) continue;
+        const entry = this.getOrCompileCustomProgram(
+          fxId,
+          customFxManager.getShaderVersion(fxId),
+          transpiled.fragmentSource,
+          transpiled.headerLineCount,
+          fxId
+        );
+        if (entry && entry.status === 'ready') {
+          readyCustomFilters.push({ item, entry, params: transpiled.params });
+        }
+      }
+    }
+
+    // Resolve active custom transition (only when crossfading in mix PGM mode: 0.001 < p < 0.999)
+    let activeCustomTrans:
+      | {
+          item: CustomFxItem;
+          entry: CachedCustomProgram;
+          params: CustomFxParamDef[];
+        }
+      | null = null;
+    const wantCustomTrans =
+      !isBlackout &&
+      master.layoutMode === 'mix' &&
+      master.outputSource === 'PGM' &&
+      Boolean(master.customTransitionId) &&
+      master.crossfader > 0.001 &&
+      master.crossfader < 0.999 &&
+      master.crossfaderLeft !== master.crossfaderRight;
+
+    if (wantCustomTrans && master.customTransitionId) {
+      const tItem = customFxManager.getItemById(master.customTransitionId);
+      if (tItem?.kind === 'transition-shader') {
+        const transpiled = customFxManager.getTranspiled(tItem.id);
+        if (transpiled && !transpiled.safetyError && transpiled.fragmentSource) {
+          const entry = this.getOrCompileCustomProgram(
+            tItem.id,
+            customFxManager.getShaderVersion(tItem.id),
+            transpiled.fragmentSource,
+            transpiled.headerLineCount,
+            tItem.id
+          );
+          if (entry && entry.status === 'ready') {
+            activeCustomTrans = { item: tItem, entry, params: transpiled.params };
+          }
+        }
+      } else if (tItem?.kind === 'transition-video') {
+        const mode = tItem.videoMode ?? 'luma';
+        const key = mode === 'stinger' ? '__builtin_stinger__' : '__builtin_luma__';
+        const src =
+          mode === 'stinger'
+            ? STINGER_ALPHA_TRANSITION_FRAGMENT_SHADER
+            : LUMA_MATTE_TRANSITION_FRAGMENT_SHADER;
+        const entry = this.getOrCompileCustomProgram(key, 1, src, 0);
+        if (entry && entry.status === 'ready') {
+          activeCustomTrans = { item: tItem, entry, params: [] };
+        }
+      }
+    }
+
+    const needBuiltInMasterPass =
+      !isBlackout &&
+      (hasActiveFilters(master.activeFilters) ||
+        hasBeatFx ||
+        (master.masterOpacity < 0.999 &&
+          (Boolean(activeCustomTrans) || readyCustomFilters.length > 0)));
+    const hasAnyPostPass = needBuiltInMasterPass || readyCustomFilters.length > 0;
+
+    if (hasAnyPostPass) {
       this.ensureFboSize(this.canvas.width, this.canvas.height);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    } else {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -835,22 +1243,169 @@ export class WebGLCompositor {
     gl.uniform1i(this.uniforms.outputSource, outSrcIdx);
     gl.uniform1f(this.uniforms.masterOpacity, master.masterOpacity);
     gl.uniform1i(this.uniforms.blackout, master.blackout ? 1 : 0);
-    gl.uniform1i(this.uniforms.applyMasterInPass1, useMasterPass ? 0 : 1);
+    gl.uniform1i(this.uniforms.applyMasterInPass1, hasAnyPostPass ? 0 : 1);
     gl.uniform1f(this.uniforms.time, elapsedSec);
     gl.uniform2f(this.uniforms.resolution, this.canvas.width, this.canvas.height);
 
-    gl.bindVertexArray(this.vao);
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const baseTargetFbo = hasAnyPostPass ? this.fbo : null;
 
-    // Pass 2: Full-frame Master VJ Post-Processing (only when Master FX active)
-    if (useMasterPass) {
+    if (!activeCustomTrans) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, baseTargetFbo);
+      gl.viewport(0, 0, W, H);
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    } else {
+      // Custom Transition (GL Transition or Luma/Stinger Video):
+      // Render Deck L -> fromFbo, Deck R -> toFbo, then run custom transition shader into baseTargetFbo.
+      this.ensureTransitionFbos(W, H);
+      gl.uniform1i(this.uniforms.applyMasterInPass1, 0);
+      gl.bindVertexArray(this.vao);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fromFbo);
+      gl.viewport(0, 0, W, H);
+      gl.uniform1i(this.uniforms.outputSource, xfadeL + 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.toFbo);
+      gl.viewport(0, 0, W, H);
+      gl.uniform1i(this.uniforms.outputSource, xfadeR + 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      // Run Custom Transition Program
+      const tEntry = activeCustomTrans.entry;
+      const tItem = activeCustomTrans.item;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, baseTargetFbo);
+      gl.viewport(0, 0, W, H);
+      gl.useProgram(tEntry.program);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.fromTex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.toTex);
+
+      const uFromLoc = this.getCustomUniformLoc(tEntry, 'uFromTex');
+      const uToLoc = this.getCustomUniformLoc(tEntry, 'uToTex');
+      if (uFromLoc) gl.uniform1i(uFromLoc, 0);
+      if (uToLoc) gl.uniform1i(uToLoc, 1);
+
+      if (tItem.kind === 'transition-shader') {
+        const progLoc = this.getCustomUniformLoc(tEntry, 'progress');
+        const ratioLoc = this.getCustomUniformLoc(tEntry, 'ratio');
+        const timeLoc = this.getCustomUniformLoc(tEntry, 'uTime');
+        const beatLoc = this.getCustomUniformLoc(tEntry, 'uBeat');
+        const resLoc = this.getCustomUniformLoc(tEntry, 'uResolution');
+        const frameLoc = this.getCustomUniformLoc(tEntry, 'uFrameIndex');
+        if (progLoc) gl.uniform1f(progLoc, master.crossfader);
+        if (ratioLoc) gl.uniform1f(ratioLoc, W / Math.max(H, 1));
+        if (timeLoc) gl.uniform1f(timeLoc, elapsedSec);
+        if (beatLoc) gl.uniform1f(beatLoc, this.beatFxArr[0]);
+        if (resLoc) gl.uniform2f(resLoc, W, H);
+        if (frameLoc) gl.uniform1i(frameLoc, this.frameIndex);
+        this.bindCustomParamUniforms(tEntry, tItem.id, activeCustomTrans.params);
+      } else {
+        // Luma Matte or Alpha Stinger video transition
+        if (!this.matteTex) {
+          this.matteTex = this.createVideoTexture();
+        }
+        const mVideo = customFxManager.getTransitionVideoElement(tItem, master.crossfader, now);
+        const matteReady = Boolean(
+          mVideo &&
+            mVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+            mVideo.videoWidth > 0 &&
+            mVideo.videoHeight > 0
+        );
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.matteTex);
+        if (matteReady && mVideo) {
+          const vw = mVideo.videoWidth;
+          const vh = mVideo.videoHeight;
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          if (this.matteInitialized && this.matteTexWidth === vw && this.matteTexHeight === vh) {
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, mVideo);
+          } else {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mVideo);
+            this.matteTexWidth = vw;
+            this.matteTexHeight = vh;
+            this.matteInitialized = true;
+          }
+        }
+        const uMatteLoc = this.getCustomUniformLoc(tEntry, 'uMatteTex');
+        const uHasMatteLoc = this.getCustomUniformLoc(tEntry, 'uHasMatte');
+        const uProgLoc = this.getCustomUniformLoc(tEntry, 'uProgress');
+        if (uMatteLoc) gl.uniform1i(uMatteLoc, 2);
+        if (uHasMatteLoc) gl.uniform1i(uHasMatteLoc, matteReady || this.matteInitialized ? 1 : 0);
+        if (uProgLoc) gl.uniform1f(uProgLoc, master.crossfader);
+
+        if ((tItem.videoMode ?? 'luma') === 'stinger') {
+          const uCutLoc = this.getCustomUniformLoc(tEntry, 'uCutPoint');
+          if (uCutLoc) gl.uniform1f(uCutLoc, tItem.stingerCutPoint ?? 0.5);
+        } else {
+          const uSoftLoc = this.getCustomUniformLoc(tEntry, 'uSoftness');
+          const uInvLoc = this.getCustomUniformLoc(tEntry, 'uInvert');
+          if (uSoftLoc) gl.uniform1f(uSoftLoc, tItem.lumaSoftness ?? 0.08);
+          if (uInvLoc) gl.uniform1i(uInvLoc, tItem.lumaInvert ? 1 : 0);
+        }
+      }
+
+      gl.bindVertexArray(tEntry.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+
+    // Custom Master Filter Ping-Pong Chain (max 3 active, 0 extra passes when none active)
+    let currentReadTex: WebGLTexture = this.fboTex;
+    if (readyCustomFilters.length > 0) {
+      if (readyCustomFilters.length > 1 || needBuiltInMasterPass) {
+        this.ensurePingFbo(W, H);
+      }
+      let writeToPing = true;
+
+      for (let i = 0; i < readyCustomFilters.length; i++) {
+        const cf = readyCustomFilters[i];
+        const isFinalDraw = !needBuiltInMasterPass && i === readyCustomFilters.length - 1;
+        const targetFbo = isFinalDraw ? null : writeToPing ? this.pingFbo : this.fbo;
+        const nextReadTex = writeToPing ? this.pingTex! : this.fboTex;
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
+        gl.viewport(0, 0, W, H);
+        gl.useProgram(cf.entry.program);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, currentReadTex);
+
+        const uTexLoc = this.getCustomUniformLoc(cf.entry, 'uTex');
+        const uTimeLoc = this.getCustomUniformLoc(cf.entry, 'uTime');
+        const uBeatLoc = this.getCustomUniformLoc(cf.entry, 'uBeat');
+        const uResLoc = this.getCustomUniformLoc(cf.entry, 'uResolution');
+        const uFrameLoc = this.getCustomUniformLoc(cf.entry, 'uFrameIndex');
+        if (uTexLoc) gl.uniform1i(uTexLoc, 0);
+        if (uTimeLoc) gl.uniform1f(uTimeLoc, elapsedSec);
+        if (uBeatLoc) gl.uniform1f(uBeatLoc, this.beatFxArr[0]);
+        if (uResLoc) gl.uniform2f(uResLoc, W, H);
+        if (uFrameLoc) gl.uniform1i(uFrameLoc, this.frameIndex);
+
+        this.bindCustomParamUniforms(cf.entry, cf.item.id, cf.params);
+
+        gl.bindVertexArray(cf.entry.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+        if (!isFinalDraw) {
+          currentReadTex = nextReadTex;
+          writeToPing = !writeToPing;
+        }
+      }
+    }
+
+    // Pass 2: Full-frame Built-In Master VJ Post-Processing (only when Master FX / Beat FX / Opacity fade active)
+    if (needBuiltInMasterPass) {
       const mfx = master.activeFilters;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.viewport(0, 0, W, H);
       gl.useProgram(this.postProgram);
 
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
+      gl.bindTexture(gl.TEXTURE_2D, currentReadTex);
 
       gl.uniform4f(
         this.postUniforms.masterFxA,
@@ -871,7 +1426,7 @@ export class WebGLCompositor {
       gl.uniform1f(this.postUniforms.masterOpacity, master.masterOpacity);
       gl.uniform1i(this.postUniforms.blackout, master.blackout ? 1 : 0);
       gl.uniform1f(this.postUniforms.time, elapsedSec);
-      gl.uniform2f(this.postUniforms.resolution, this.canvas.width, this.canvas.height);
+      gl.uniform2f(this.postUniforms.resolution, W, H);
 
       gl.bindVertexArray(this.postVao);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -882,6 +1437,7 @@ export class WebGLCompositor {
 
   destroy(): void {
     this.destroyed = true;
+    customFxManager.registerLiveTestCompiler(null);
     if (videoRegistry.heldVideoSource === this.heldVideoSource) videoRegistry.heldVideoSource = undefined;
     this.stop();
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
@@ -895,8 +1451,19 @@ export class WebGLCompositor {
       gl.deleteShader(sh);
     }
     this.pendingShaders = [];
+    for (const entry of this.customPrograms.values()) {
+      this.disposeCustomProgramEntry(entry);
+    }
+    this.customPrograms.clear();
     gl.deleteTexture(this.fboTex);
     gl.deleteFramebuffer(this.fbo);
+    if (this.pingTex) gl.deleteTexture(this.pingTex);
+    if (this.pingFbo) gl.deleteFramebuffer(this.pingFbo);
+    if (this.fromTex) gl.deleteTexture(this.fromTex);
+    if (this.fromFbo) gl.deleteFramebuffer(this.fromFbo);
+    if (this.toTex) gl.deleteTexture(this.toTex);
+    if (this.toFbo) gl.deleteFramebuffer(this.toFbo);
+    if (this.matteTex) gl.deleteTexture(this.matteTex);
     if (this.vbo) gl.deleteBuffer(this.vbo);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.postVao) gl.deleteVertexArray(this.postVao);

@@ -168,6 +168,7 @@ interface VJStore {
   setCrossfader: (value: number) => void;
   setCrossfaderDecks: (left: DeckId, right: DeckId) => void;
   setTransitionType: (type: TransitionType) => void;
+  setCustomTransitionId: (id: string | null) => void;
   setLayoutMode: (mode: OutputLayoutMode) => void;
   setSplitPair: (pair: SplitPair) => void;
   setOutputSource: (source: OutputSource) => void;
@@ -196,6 +197,7 @@ export const useVJStore = create<VJStore>((set) => ({
     crossfaderLeft: 'A',
     crossfaderRight: 'B',
     transitionType: 'fade',
+    customTransitionId: null,
     layoutMode: 'mix',
     splitPair: 'AB',
     outputSource: 'PGM',
@@ -569,7 +571,12 @@ export const useVJStore = create<VJStore>((set) => ({
 
   setTransitionType: (transitionType) =>
     set((state) => ({
-      master: { ...state.master, transitionType },
+      master: { ...state.master, transitionType, customTransitionId: null },
+    })),
+
+  setCustomTransitionId: (customTransitionId) =>
+    set((state) => ({
+      master: { ...state.master, customTransitionId },
     })),
 
   setLayoutMode: (layoutMode) =>

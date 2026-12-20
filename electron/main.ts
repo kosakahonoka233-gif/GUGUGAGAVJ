@@ -21,6 +21,12 @@ import {
   disposeLocalVideoSearchService,
   getLocalVideoSearchService,
 } from './services/LocalVideoSearchService';
+import { CustomFxStorage } from './services/CustomFxStorage';
+import type {
+  CustomFxParamValue,
+  CustomFxSaveShaderInput,
+  CustomFxSaveVideoInput,
+} from '../src/types/customFx';
 
 // Enable hardware-accelerated GPU video decode, zero-copy GPU textures, and smooth frame pacing
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -1371,6 +1377,127 @@ function registerIpcHandlers(): void {
   ipcMain.handle('local-clip:dispose', () => {
     disposeLocalVideoSearchService();
     return true;
+  });
+
+  // Custom User Transitions & Filters Storage IPC (lazy-initialized: 0ms startup cost)
+  let customFxStorage: CustomFxStorage | null = null;
+  const getCustomFxStorage = (): CustomFxStorage => {
+    if (!customFxStorage) {
+      customFxStorage = new CustomFxStorage(app.getPath('userData'), (fp) =>
+        mediaServer.registerLocalFile(fp)
+      );
+    }
+    return customFxStorage;
+  };
+
+  ipcMain.handle('custom-fx:list', () => {
+    return getCustomFxStorage().list();
+  });
+
+  ipcMain.handle(
+    'custom-fx:seed-starters',
+    (_event, starters: CustomFxSaveShaderInput[], force = false) => {
+      return getCustomFxStorage().seedStarters(starters, Boolean(force));
+    }
+  );
+
+  ipcMain.handle('custom-fx:save-shader', (_event, input: CustomFxSaveShaderInput) => {
+    return getCustomFxStorage().saveShader(input);
+  });
+
+  ipcMain.handle('custom-fx:save-video', (_event, input: CustomFxSaveVideoInput) => {
+    return getCustomFxStorage().saveVideoTransition(input);
+  });
+
+  ipcMain.handle(
+    'custom-fx:update-params',
+    (_event, id: string, savedParams: Record<string, CustomFxParamValue>) => {
+      return getCustomFxStorage().updateSavedParams(id, savedParams);
+    }
+  );
+
+  ipcMain.handle('custom-fx:delete', (_event, id: string) => {
+    return getCustomFxStorage().delete(id);
+  });
+
+  ipcMain.handle('custom-fx:import-shader-dialog', async () => {
+    if (!mainWindow) return null;
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import GLSL / ISF Shader',
+      properties: ['openFile'],
+      filters: [
+        { name: 'GLSL / ISF Shaders', extensions: ['fs', 'glsl', 'frag', 'txt'] },
+        { name: 'All Files', extensions: ['*'] },
+      ],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    const filePath = result.filePaths[0];
+    const stat = fs.statSync(filePath);
+    if (stat.size > 256 * 1024) {
+      throw new Error('Shader file exceeds the 256 KB safety limit.');
+    }
+    const code = fs.readFileSync(filePath, 'utf8');
+    const fileName = path.basename(filePath);
+    return {
+      name: path.parse(fileName).name,
+      fileName,
+      code,
+    };
+  });
+
+  ipcMain.handle('custom-fx:import-video-dialog', async () => {
+    if (!mainWindow) return null;
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import Luma Matte / Stinger Transition Video',
+      properties: ['openFile'],
+      filters: [
+        {
+          name: 'Transition Videos',
+          extensions: ['webm', 'mp4', 'mov', 'mkv', 'm4v', 'ogg', 'ogv'],
+        },
+        { name: 'All Files', extensions: ['*'] },
+      ],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    const filePath = result.filePaths[0];
+    const fileName = path.basename(filePath);
+    const ext = path.extname(fileName).toLowerCase();
+    const registered = mediaServer.registerLocalFile(filePath);
+    const lowerName = fileName.toLowerCase();
+    const suggestedMode =
+      ext === '.webm' || lowerName.includes('stinger') || lowerName.includes('alpha')
+        ? 'stinger'
+        : 'luma';
+    return {
+      name: path.parse(fileName).name,
+      fileName,
+      filePath,
+      streamUrl: registered.url,
+      suggestedMode,
+    };
+  });
+
+  ipcMain.handle(
+    'custom-fx:export-shader-dialog',
+    async (_event, defaultName: string, code: string) => {
+      if (!mainWindow) return null;
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'Export Shader',
+        defaultPath: defaultName,
+        filters: [
+          { name: 'ISF / GLSL Shader', extensions: ['fs', 'glsl', 'frag'] },
+        ],
+      });
+      if (result.canceled || !result.filePath) return null;
+      fs.writeFileSync(result.filePath, code, 'utf8');
+      return result.filePath;
+    }
+  );
+
+  ipcMain.handle('custom-fx:open-folder', async () => {
+    const folder = getCustomFxStorage().getFolderPath();
+    await shell.openPath(folder);
+    return folder;
   });
 }
 

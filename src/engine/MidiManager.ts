@@ -1,4 +1,5 @@
 import { useVJStore } from '../store/useVJStore';
+import { customFxManager } from './CustomFxManager';
 import type { DeckFilters, DeckId } from '../types/vj';
 import korgNanoKontrol2 from '../presets/midi/korg-nanokontrol2.json';
 import akaiMidimix from '../presets/midi/akai-midimix.json';
@@ -113,10 +114,28 @@ const BOOLEAN_TARGETS = new Set([
   'deck.D.fx.invert',
 ]);
 
+function parseCustomFxTarget(target: string): { fxId: string; paramName: string } | null {
+  if (!target.startsWith('customFx.')) return null;
+  const rest = target.slice('customFx.'.length);
+  const dotIdx = rest.indexOf('.');
+  if (dotIdx <= 0 || dotIdx >= rest.length - 1) return null;
+  return {
+    fxId: rest.slice(0, dotIdx),
+    paramName: rest.slice(dotIdx + 1),
+  };
+}
+
 function inferDefaultMode(target: string, msgType: MidiMsgType): MidiBindingMode {
   if (target === 'master.autoTransition') return 'trigger';
   if (target.endsWith('.playbackRate')) return msgType === 'note' ? 'trigger' : 'absolute';
   if (target.endsWith('.scrub')) return 'relative';
+  const cfx = parseCustomFxTarget(target);
+  if (cfx) {
+    if (cfx.paramName === 'enabled') return 'toggle';
+    const def = customFxManager.getParamDefs(cfx.fxId).find((d) => d.name === cfx.paramName);
+    if (def?.type === 'bool') return 'toggle';
+    return msgType === 'note' ? 'momentary' : 'absolute';
+  }
   if (BOOLEAN_TARGETS.has(target)) return 'toggle';
   if (msgType === 'note') return 'momentary';
   return 'absolute';
@@ -184,6 +203,7 @@ class MidiManagerService {
   private scrubListeners = new Set<ScrubListener>();
   private stateListeners = new Set<StateListener>();
   private storeUnsubscribe: (() => void) | null = null;
+  private customFxUnsubscribe: (() => void) | null = null;
   private autoTransRaf: number | null = null;
 
   constructor() {
@@ -251,6 +271,9 @@ class MidiManagerService {
       };
 
       this.storeUnsubscribe = useVJStore.subscribe(() => {
+        this.syncAllOutputsLed();
+      });
+      this.customFxUnsubscribe = customFxManager.subscribe(() => {
         this.syncAllOutputsLed();
       });
 
@@ -583,6 +606,16 @@ class MidiManagerService {
       return master.activeFilters[key];
     }
 
+    const cfx = parseCustomFxTarget(target);
+    if (cfx) {
+      if (cfx.paramName === 'enabled') {
+        return customFxManager.isFilterEnabled(cfx.fxId);
+      }
+      const val = customFxManager.getParamValue(cfx.fxId, cfx.paramName);
+      if (typeof val === 'boolean' || typeof val === 'number') return val;
+      return 0;
+    }
+
     const parts = target.split('.');
     if (parts[0] === 'deck' && parts.length >= 3) {
       const deckId = parts[1] as DeckId;
@@ -614,6 +647,15 @@ class MidiManagerService {
     }
     if (target === 'master.fx.invert') {
       store.setMasterFilter('invert', active);
+      return;
+    }
+    const cfx = parseCustomFxTarget(target);
+    if (cfx) {
+      if (cfx.paramName === 'enabled') {
+        customFxManager.toggleFilterEnabled(cfx.fxId, active);
+      } else {
+        customFxManager.setParamValue(cfx.fxId, cfx.paramName, active);
+      }
       return;
     }
     const parts = target.split('.');
@@ -670,6 +712,12 @@ class MidiManagerService {
       return;
     }
 
+    const cfx = parseCustomFxTarget(target);
+    if (cfx) {
+      customFxManager.setNormalizedParam(cfx.fxId, cfx.paramName, clamped);
+      return;
+    }
+
     const parts = target.split('.');
     if (parts[0] === 'deck' && parts.length >= 3) {
       const deckId = parts[1] as DeckId;
@@ -717,6 +765,22 @@ class MidiManagerService {
         store.setMasterFilter('invert', rawVal >= 0.5);
       } else {
         store.setMasterFilter(key, rawVal);
+      }
+      return;
+    }
+    const cfxRaw = parseCustomFxTarget(target);
+    if (cfxRaw) {
+      if (cfxRaw.paramName === 'enabled') {
+        customFxManager.toggleFilterEnabled(cfxRaw.fxId, rawVal >= 0.5);
+      } else {
+        const def = customFxManager
+          .getParamDefs(cfxRaw.fxId)
+          .find((d) => d.name === cfxRaw.paramName);
+        if (def?.type === 'bool') {
+          customFxManager.setParamValue(cfxRaw.fxId, cfxRaw.paramName, rawVal >= 0.5);
+        } else {
+          customFxManager.setParamValue(cfxRaw.fxId, cfxRaw.paramName, rawVal);
+        }
       }
       return;
     }
@@ -957,6 +1021,8 @@ class MidiManagerService {
   destroy(): void {
     this.storeUnsubscribe?.();
     this.storeUnsubscribe = null;
+    this.customFxUnsubscribe?.();
+    this.customFxUnsubscribe = null;
     for (const input of this.boundInputs.values()) {
       input.onmidimessage = null;
     }

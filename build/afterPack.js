@@ -83,10 +83,12 @@ exports.default = async function afterPack(context) {
   const icoPath = path.join(projectDir, 'build', 'icon.ico');
 
   if (fs.existsSync(exePath) && fs.existsSync(icoPath)) {
+    const appVer = context.packager.appInfo.version || '1.3.2';
+    const fileVer = appVer.split('.').length === 3 ? `${appVer}.0` : appVer;
     await rcedit(exePath, {
       icon: icoPath,
-      'file-version': '1.3.1.0',
-      'product-version': '1.3.1',
+      'file-version': fileVer,
+      'product-version': appVer,
       'version-string': {
         ProductName: 'GUGUGAGAVJ',
         FileDescription: 'GUGUGAGAVJ / ググガガVJ — Live Visual Mixing Studio',
@@ -94,7 +96,7 @@ exports.default = async function afterPack(context) {
         LegalCopyright: 'Copyright © 2026 GUGUGAGAVJ',
       },
     });
-    console.log(`  • embedded custom icon & v1.3.1 metadata -> ${exePath}`);
+    console.log(`  • embedded custom icon & v${appVer} metadata -> ${exePath}`);
     try {
       execFileSync('ie4uinit.exe', ['-show'], { stdio: 'ignore' });
     } catch {

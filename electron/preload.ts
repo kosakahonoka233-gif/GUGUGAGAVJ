@@ -1,5 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { DjayFrame } from '../src/djay/model';
+import type {
+  CustomFxImportedShaderFile,
+  CustomFxImportedVideoFile,
+  CustomFxItem,
+  CustomFxParamValue,
+  CustomFxSaveShaderInput,
+  CustomFxSaveVideoInput,
+} from '../src/types/customFx';
 
 export interface DisplayInfo {
   id: number;
@@ -345,6 +353,25 @@ export interface LuminaElectronAPI {
     bypassCache?: boolean;
   }) => Promise<LocalClipSearchResponse>;
   disposeLocalClipSearch: () => Promise<boolean>;
+  listCustomFx: () => Promise<{ seededStarters: boolean; items: CustomFxItem[] }>;
+  seedCustomFxStarters: (
+    starters: CustomFxSaveShaderInput[],
+    force?: boolean
+  ) => Promise<CustomFxItem[]>;
+  saveCustomShaderFx: (input: CustomFxSaveShaderInput) => Promise<CustomFxItem>;
+  saveCustomVideoFx: (input: CustomFxSaveVideoInput) => Promise<CustomFxItem>;
+  updateCustomFxParams: (
+    id: string,
+    savedParams: Record<string, CustomFxParamValue>
+  ) => Promise<boolean>;
+  deleteCustomFx: (id: string) => Promise<boolean>;
+  importCustomShaderDialog: () => Promise<CustomFxImportedShaderFile | null>;
+  importCustomVideoDialog: () => Promise<CustomFxImportedVideoFile | null>;
+  exportCustomShaderDialog: (
+    defaultName: string,
+    code: string
+  ) => Promise<string | null>;
+  openCustomFxFolder: () => Promise<string>;
 }
 
 const api: LuminaElectronAPI = {
@@ -536,6 +563,19 @@ const api: LuminaElectronAPI = {
   checkLocalClipEngine: () => ipcRenderer.invoke('local-clip:status'),
   searchLocalClips: (payload) => ipcRenderer.invoke('local-clip:search', payload),
   disposeLocalClipSearch: () => ipcRenderer.invoke('local-clip:dispose'),
+  listCustomFx: () => ipcRenderer.invoke('custom-fx:list'),
+  seedCustomFxStarters: (starters, force = false) =>
+    ipcRenderer.invoke('custom-fx:seed-starters', starters, force),
+  saveCustomShaderFx: (input) => ipcRenderer.invoke('custom-fx:save-shader', input),
+  saveCustomVideoFx: (input) => ipcRenderer.invoke('custom-fx:save-video', input),
+  updateCustomFxParams: (id, savedParams) =>
+    ipcRenderer.invoke('custom-fx:update-params', id, savedParams),
+  deleteCustomFx: (id) => ipcRenderer.invoke('custom-fx:delete', id),
+  importCustomShaderDialog: () => ipcRenderer.invoke('custom-fx:import-shader-dialog'),
+  importCustomVideoDialog: () => ipcRenderer.invoke('custom-fx:import-video-dialog'),
+  exportCustomShaderDialog: (defaultName, code) =>
+    ipcRenderer.invoke('custom-fx:export-shader-dialog', defaultName, code),
+  openCustomFxFolder: () => ipcRenderer.invoke('custom-fx:open-folder'),
 };
 
 contextBridge.exposeInMainWorld('luminaAPI', api);

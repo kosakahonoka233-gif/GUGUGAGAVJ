@@ -101,6 +101,7 @@ export interface MasterState {
   crossfaderLeft: DeckId;
   crossfaderRight: DeckId;
   transitionType: TransitionType;
+  customTransitionId: string | null;
   layoutMode: OutputLayoutMode;
   splitPair: SplitPair;
   outputSource: OutputSource;

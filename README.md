@@ -22,9 +22,10 @@
   <p>
     <a href="#日本語"><strong>日本語</strong></a> ·
     <a href="#中文说明"><strong>简体中文</strong></a> ·
+    <a href="#カスタムfx導入--自定义导入指南"><strong>カスタム FX 導入 / 自定义导入教程</strong></a> ·
     <a href="#更新履歴--版本更新日志"><strong>更新履歴 / Changelog</strong></a> ·
     <a href="./CONTRIBUTING.md"><strong>コントリビューション / 参与贡献</strong></a> ·
-    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.3.1)</strong></a>
+    <a href="https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest"><strong>Win / macOS ダウンロード・下载 (v1.3.2)</strong></a>
   </p>
   <p>
     <code>Electron 33</code> · <code>React 18</code> · <code>TypeScript</code> · <code>WebGL 2.0 (GLSL ES 3.00)</code> · <code>Web Audio API</code> · <code>Web MIDI</code> · <code>Pro DJ Link</code> · <code>ShazamIO</code>
@@ -119,10 +120,17 @@
 #### 9. djay Pro と OSC で連携（試験機能）
 - **[djay Pro OSC 連携](docs/djay-osc.md)**（`LINK: OFF ⌄` メニュー内）で、同じ PC 上の djay Pro に映像を同期できます（`127.0.0.1` UDP のみ・起動時オフ）。ローカル動画を曲ごとに割り当て、再生・シーク・テンポ変更・Automix に追従します。オンライン検索は初期設定でオフのため、必要な方だけ手動でオンにできます。
 
+#### 10. カスタムフィルター＆トランジション工房（ISF / GLSL / GL Transitions / Luma・透過動画）
+- **自分だけのエフェクトや切替演出を自由に追加**：マスターコンソールの **`+ カスタム`**（トランジション欄）または **`カスタム FX`**（マスター FX 欄）から専用工房を開き、以下の3方式すべてに対応します（初回起動時から `CRT Retro`・`Manga Halftone`・`Water Ripple`・`Cyber Blinds` の4種サンプルを同梱）。
+  1. **カスタムフィルター（ISF `.fs` / GLSL `.glsl`）**：最大3つまで同時重ね掛け可能。ISF 規格の `INPUTS` からスライダー・ON/OFF・カラーピッカーを自動生成し、**そのまま MIDI Learn で物理ツマミへ割り当て可能**。
+  2. **シェーダートランジション（GL Transitions `.glsl`）**：[gl-transitions.com](https://gl-transitions.com/) 準拠のコードを貼るだけでクロスフェーダー＆オート切替に連動。
+  3. **コード不要の動画トランジション（Luma Matte / Alpha Stinger）**：After Effects 等で書き出した白黒ルママット動画（`.mp4`/`.mov`）や透過 WebM（VP8/VP9 Alpha）スティンガーをそのまま読み込んで切替可能。
+- **現場で安心の保護設計**：起動時の事前コンパイルなし（起動速度 0.3 秒維持）、GPU サンドボックスによる無限ループ検知、エラー時は該当 FX のみ自動スキップして本番出力を暗転させない保護機能、さらにワンクリック **`すべて OFF`** 緊急回避ボタンを装備。
+
 ### ダウンロード＆インストール
 
 #### Windows 64-bit（インストール不要版）
-Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.3.1_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
+Python や FFmpeg の別途インストールは不要です。[Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ_v1.3.2_Win64.zip` をダウンロードし、フォルダごと展開して `GUGUGAGAVJ.exe` を起動してください。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4 対応）
 
@@ -145,7 +153,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方法 3：`.dmg` をブラウザから手動ダウンロードする場合**
-1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.3.1-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
+1. [Releases ページ](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) から `GUGUGAGAVJ-1.3.2-arm64.dmg` をダウンロードし、`GUGUGAGAVJ.app` を「アプリケーション」フォルダへドラッグします。
 2. 初回起動時に警告が出た場合は、ターミナルで以下の1行を実行してください（次回以降はダブルクリックで起動できます）：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -169,11 +177,12 @@ brew install --cask --no-quarantine gugugagavj
 7. **独立「图片图层」多图透明 PNG 悬浮窗**：按钮位于主监视器「黑场」旁，不占用视频轨道；支持一次导入多张透明 PNG/GIF/图片，自由排序、调透明度/缩放/旋转/混合模式，在浮窗或主画面直接拖动缩放并 1:1 同步至外接大屏。
 8. **Web MIDI 硬件控制器 + 多声卡 CUE 耳机监听**：支持多设备热插拔、4 套出厂自动预设（`KORG nanoKONTROL2` / `AKAI MIDImix` / `Numark DJ2GO2 Touch` / `AKAI LPD8`）、一键 MIDI Learn 与双向 LED 灯效同步；Web Audio `setSinkId()` 独立分流舞台主输出与耳机监听。
 9. **[djay Pro OSC 联动（实验功能）](docs/djay-osc.md)**：默认关闭、仅监听本机 `127.0.0.1` UDP，可为曲目指定本地视频，自动跟随同一台电脑上的 djay Pro 播放、跳转、变速与 Automix 交叉淡化；在线搜索默认关闭，需要时可在 djay 面板手动开启。
+10. **自定义滤镜与转场工坊（ISF / GLSL / GL Transitions / Luma & 透明通道 Stinger 视频）**：主控台右上角点击 **`+ 自定义`** 或 **`自定义 FX`** 打开工坊，支持导入或编写自定义滤镜（最多同时叠加 3 个，ISF 参数自动生成滑块并支持 MIDI Learn）、导入 [gl-transitions.com](https://gl-transitions.com/) 着色器转场、零代码导入 AE/Premiere 导出的黑白 Luma Matte 或透明通道 WebM Stinger 转场视频，内置 4 套开箱示例与「一键复制 AI 提示词」按钮，并带有 GPU 安全护栏与「一键全关」急救开关。
 
 ### 下载与安装（Windows & macOS）
 
 #### Windows 64-bit（绿色免安装）
-无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.3.1_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
+无需安装 Python 或 FFmpeg。前往 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ_v1.3.2_Win64.zip`，完整解压后双击 `GUGUGAGAVJ.exe` 即可运行。
 
 #### macOS（Apple Silicon M1 / M2 / M3 / M4）
 
@@ -196,7 +205,7 @@ brew install --cask --no-quarantine gugugagavj
 ```
 
 **方式 3：浏览器手动下载 `.dmg`**
-1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.3.1-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
+1. 从 [Releases 页面](https://github.com/kosakahonoka233-gif/GUGUGAGAVJ/releases/latest) 下载 `GUGUGAGAVJ-1.3.2-arm64.dmg`，将 `GUGUGAGAVJ.app` 拖入「应用程序」。
 2. 首次打开若被系统拦截，在终端执行一次以下命令即可永久放行：
    ```bash
    xattr -cr /Applications/GUGUGAGAVJ.app
@@ -207,8 +216,90 @@ brew install --cask --no-quarantine gugugagavj
 
 ---
 
+<a id="カスタムfx導入--自定义导入指南"></a>
+## ✨ カスタムフィルター・トランジションの導入方法 / 自定义滤镜与转场导入指南
+
+### 🇯🇵 日本語ガイド
+
+右下のマスターコンソールにある **`+ カスタム`**（トランジション欄）または **`カスタム FX`**（マスター FX 欄）をクリックすると、「カスタム FX・トランジション工房」が開きます。
+
+#### 方法 1：カスタムフィルター（ISF `.fs` / GLSL `.glsl`）を読み込む
+1. **「カスタムフィルター (ISF / GLSL)」** タブを開き、**「ファイル読込」** から `.fs` / `.glsl` ファイルを選択するか、**「新規作成」** でコードを貼り付けます。
+   - [editor.isf.video](https://editor.isf.video/) などで公開されている標準 **ISF（Interactive Shader Format）** フィルターに対応しています。
+   - ISF ヘッダーの `INPUTS`（`float` / `bool` / `color`）を自動解析してスライダー・トグル・カラーピッカーを生成します。生成されたパラメーターはそのまま **MIDI Learn** でコントローラーへ割り当て可能です。
+   - 簡易 GLSL を使う場合は、組み込みの `uTex`（映像）、`uTime`（経過秒）、`uBeat`（Pro DJ Link ビートパルス `0..1`）、`uResolution`、`uAmount` をそのまま参照できます。
+2. **「コンパイル確認」** で WebGL 2.0 チェック（エラー時は該当行番号を表示）→ **「保存して適用」** を押すとマスター FX 欄にボタンが追加されます（同時有効は最大 3 つまで）。
+
+#### 方法 2：シェーダートランジション（GL Transitions `.glsl`）を読み込む
+1. **「シェーダートランジション」** タブを開き、**「ファイル読込」** またはコード欄へ貼り付けます。
+2. [gl-transitions.com](https://gl-transitions.com/) の `vec4 transition(vec2 uv)` 形式（`getFromColor(uv)` / `getToColor(uv)` / `progress` / `ratio`）をそのまま利用できます。`uniform float strength; // = 0.5 [0.0..1.0]` と書けば調整スライダーも自動で現れます。
+3. **「保存して適用」** を押すとトランジション欄に表示され、クロスフェーダー手動操作・オート切替・MIDI フェーダーすべてに連動します。
+
+#### 方法 3：コード不要！動画トランジション（Luma Matte / 透過 WebM スティンガー）を読み込む
+1. **「動画トランジション (Luma / 透過)」** タブを開き、**「トランジション動画を追加」** からローカル動画（`.webm` / `.mp4` / `.mov`）を選択します。
+2. 映像の種類に合わせてモードを選択します：
+   - **Luma Matte（白黒マスク）**：白黒グラデーション動画の明暗で A ↔ B をワイプ切替します。「境界のぼかし幅」や「白黒マスク反転」を調整できます。
+   - **Alpha Stinger（透過スティンガー）**：After Effects / Premiere 等で透過チャンネル付き **WebM（VP8 / VP9 Alpha）** に書き出したアニメを画面上へ重ねながら切り替えます。「映像の切替タイミング」（既定 50%）を、アニメが画面全体を覆う瞬間に合わせてください。
+3. **「保存してトランジションに設定」** を押すと自動的にアプリ専用フォルダへコピー保存されるため、元ファイルを移動しても本番中にリンク切れしません。
+
+#### 💡 コードが書けない方へ：ワンクリック「AI用プロンプトをコピー」
+工房右上の **「AI用プロンプトをコピー」** を押すと、GUGUGAGAVJ 用の仕様書付きプロンプトがクリップボードへ入ります。そのまま ChatGPT / Claude / Gemini に貼り付けて「サイバーパンク風のグリッチフィルターを作って」等と頼むだけで、貼るだけで動くコードがすぐ手に入ります。
+
+> **保存場所と安全機能**：保存したファイルはすべてアプリデータ内の `custom-fx/` フォルダ（「保存先を開く」ボタンで即アクセス）に管理されます。本番中に表示がおかしくなった場合は、マスター FX 欄の **`全OFF`**（または工房内の **`すべてOFF`**）ボタンで一瞬で全カスタム FX を解除できます。
+
+---
+
+### 🇨🇳 简体中文教程
+
+点击右下角主控台转场栏的 **`+ 自定义`** 或主输出 FX 栏的 **`自定义 FX`**，即可打开「自定义滤镜与转场工坊」（首次打开已自带 `CRT Retro`、`Manga Halftone`、`Water Ripple`、`Cyber Blinds` 4 套示例，可直接试用或参考）。
+
+#### 方式 1：导入自定义滤镜（ISF `.fs` / GLSL `.glsl`）
+1. 切到 **「自定义滤镜 (ISF / GLSL)」** 标签页，点 **「导入文件」** 选择本地 `.fs` / `.glsl` 文件，或点 **「新建模板」** 直接粘贴代码。
+   - 原生兼容 [editor.isf.video](https://editor.isf.video/) 等站点的标准 **ISF** 滤镜；头部 `INPUTS`（`float` 滑块 / `bool` 开关 / `color` 取色器）会自动生成到主控台，并支持 **MIDI Learn** 硬件旋钮绑定。
+   - 也可以写极简 GLSL（内置 `uTex` 当前画面、`uTime` 时间、`uBeat` 节拍脉冲 `0..1`、`uResolution` 分辨率、`uAmount` 强度）。
+2. 点 **「编译测试」** 验证 WebGL 2.0 语法（报错会直接标出具体行号，绝不影响主画面），通过后点 **「保存并启用」** 即可在主控台一键开关（最多同时叠加 3 个自定义滤镜）。
+
+#### 方式 2：导入代码转场（GL Transitions `.glsl`）
+1. 切到 **「代码转场 (GL Transitions)」** 标签页，点 **「导入文件」** 或直接从 [gl-transitions.com](https://gl-transitions.com/) 复制任意转场代码粘贴进来。
+2. 完整支持 `vec4 transition(vec2 uv)`、`getFromColor(uv)`、`getToColor(uv)`、`progress`、`ratio`；使用 `uniform float strength; // = 0.5 [0.0..1.0]` 声明的参数也会自动生成可调滑块。
+3. 点 **「保存并启用」** 后就会出现在主控台转场按钮区，无论是手推 Crossfader、点「自动转场」还是推 MIDI 推子都会实时触发。
+
+#### 方式 3：零代码导入视频转场（Luma Matte 黑白遮罩 / Alpha Stinger 透明通道过场）
+1. 切到 **「视频转场 (Luma / Stinger)」** 标签页，点 **「导入本地转场视频」** 选择本地 `.webm` / `.mp4` / `.mov` 文件。
+2. 选择对应的混合模式：
+   - **Luma Matte**：适合黑白渐变擦除遮罩视频（AE / PR 常见转场素材），可调「边缘羽化柔和度」和「反转黑白遮罩方向」。
+   - **Alpha Stinger**：适合带透明通道的 **WebM（VP8 / VP9 Alpha）** 动画过场（如 Logo / 动画角色扫屏切画面），把「底层画面切换点」（默认 50%）拉到动画刚好遮住全屏的位置即可无缝切镜。
+3. 点 **「保存并设为当前转场」** 后软件会自动把视频备份到专属目录，后续就算移动或清理下载文件夹也不会在演出现场丢素材。
+
+#### 💡 不会写代码也能玩：一键「复制 AI 提示词」
+工坊右上角提供 **「复制 AI 提示词」** 按钮：点击复制后直接发给 ChatGPT / Claude / Gemini，只需把最后一行改成你想要的效果（例如「做一个二次元粉色星光辉光滤镜」或「做一个故障撕裂切屏转场」），把 AI 输出的代码粘回工坊 → 点「编译测试」→「保存并启用」即可立刻生效。
+
+> **本地存储与现场安全**：所有导入的着色器和视频都保存在系统应用目录的 `custom-fx/` 下（点工坊顶部「打开目录」即可直接管理或分享给其他 VJ）。内置 GPU 防卡死护栏，演出现场如需紧急恢复纯净画面，点击主控台 **`全关`**（或工坊顶部 **`一键全关`**）即可一秒卸掉全部自定义滤镜并切回内置转场。
+
+---
+
 <a id="更新履歴--版本更新日志"></a>
 ## 更新履歴 / 版本更新日志
+
+### [v1.3.2] - 2026-12-20
+
+#### 日本語
+- **新機能：ユーザーカスタムフィルター＆トランジション工房（ISF / GLSL / GL Transitions / Luma・透過動画）を追加**
+  - **カスタムフィルター（ISF `.fs` / GLSL `.glsl`）**：マスター出力に最大 3 つまで重ね掛け可能。ISF 規格の `INPUTS` からスライダー／ON-OFF／カラーピッカーを自動生成し、そのまま **MIDI Learn** 割り当て＆双方向 LED に対応。
+  - **シェーダートランジション（GL Transitions `.glsl`）**：[gl-transitions.com](https://gl-transitions.com/) 準拠の転場シェーダーをインポート・編集し、クロスフェーダー・オート切替・MIDI 操作と完全連動。
+  - **コード不要の動画トランジション（Luma Matte / Alpha Stinger）**：白黒ルママット動画（`.mp4` / `.mov`）や透過チャンネル付き WebM（VP8 / VP9 Alpha）スティンガーを読み込み、ぼかし幅・白黒反転・切替タイミングを調整可能。
+  - **4種の内蔵サンプル＆AIプロンプト連携**：`CRT Retro`、`Manga Halftone`、`Water Ripple`、`Cyber Blinds` を初期同梱。オンライン編集・行番号付き WebGL 2.0 コンパイル検証・書き出し・**ワンクリック「AI用プロンプトをコピー」**に対応。
+  - **起動高速化維持＆現場セーフティ設計**：起動時のカスタムシェーダー事前コンパイルを一切行わず約 0.3 秒の起動速度を維持。無限ループ防止の GPU サンドボックス保護、エラー時の暗転防止バイパス、緊急 **`すべてOFF`** ボタンを実装。
+
+#### 简体中文
+- **重磅新功能：新增用户自定义滤镜与转场系统（ISF / GLSL / GL Transitions / 视频转场全套支持）**
+  - **自定义滤镜（GLSL / ISF `.fs` `.glsl`）**：挂载于主输出后处理（最多同时叠加 3 个），完整兼容标准 ISF `INPUTS` 自动生成滑块/开关/取色器，全部参数原生支持 **MIDI Learn** 硬件旋钮绑定与双向 LED；同时支持简洁 GLSL 模板并接入 `uBeat` 节拍脉冲。
+  - **自定义代码转场（GL Transitions `.glsl`）**：兼容 [gl-transitions.com](https://gl-transitions.com/) 标准，接入 Crossfader 手动推子、自动转场与 MIDI 控制，并自动生成 `uniform` 参数滑块。
+  - **零代码视频转场（Luma Matte + Alpha Stinger）**：支持导入黑白渐变遮罩视频（羽化/反转可调）及透明通道 WebM（VP8/VP9 Alpha）过场动画（自定义切镜点），自动归档防丢素材。
+  - **自定义 FX 工坊与 4 套开箱示例**：内置 `CRT Retro`、`Manga Halftone`、`Water Ripple`、`Cyber Blinds` 4 套模板；支持文件导入/导出、在线编辑与精确行号 WebGL 2.0 编译测试、**一键「复制 AI 提示词」**（零代码基础也能让 AI 写滤镜/转场）。
+  - **零启动拖慢与现场防黑屏**：持久化在 `userData/custom-fx/` 且按需异步编译（冷启动维持 ~0.3 秒）；GPU 安全沙箱拦截无限/超大循环防止显卡驱动超时，出错自动旁路不黑屏，附带 **`一键全关`** 急救按钮。
+
+---
 
 ### [v1.3.1] - 2026-12-16
 
