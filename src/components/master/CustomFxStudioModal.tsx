@@ -297,7 +297,7 @@ export const CustomFxStudioModal: React.FC<CustomFxStudioModalProps> = ({
 
   const handleCopyAiPrompt = async () => {
     if (tab === 'transition-video') return;
-    const prompt = buildAiPromptTemplate(tab);
+    const prompt = buildAiPromptTemplate(tab, draftName);
     try {
       await navigator.clipboard.writeText(prompt);
       setCopiedPrompt(true);

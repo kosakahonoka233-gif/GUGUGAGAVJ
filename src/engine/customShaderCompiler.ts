@@ -9,6 +9,7 @@ export interface TranspiledCustomShader {
   fragmentSource: string;
   headerLineCount: number;
   params: CustomFxParamDef[];
+  usesFeedback: boolean;
   safetyError: string | null;
 }
 
@@ -17,6 +18,7 @@ const MAX_LOOP_ITERATIONS = 128;
 
 const BUILTIN_FILTER_UNIFORMS = new Set([
   'uTex',
+  'uPrevTex',
   'inputImage',
   'uTime',
   'TIME',
@@ -243,6 +245,7 @@ export function transpileCustomShader(
       fragmentSource: '',
       headerLineCount: 0,
       params: [],
+      usesFeedback: false,
       safetyError,
     };
   }
@@ -292,6 +295,7 @@ export function transpileCustomShader(
           : `${header}${cleaned}`,
         headerLineCount: headerLines.length,
         params,
+        usesFeedback: false,
         safetyError: null,
       };
     }
@@ -304,6 +308,7 @@ export function transpileCustomShader(
       fragmentSource: `${header}${cleaned}${footer}`,
       headerLineCount: headerLines.length,
       params,
+      usesFeedback: false,
       safetyError: null,
     };
   }
@@ -349,12 +354,16 @@ export function transpileCustomShader(
     }
 
     const body = stripVersionAndPrecision(isf.body);
+    const bodyStripped = stripGlslComments(body);
+    const usesFeedback = /\buPrevTex\b/.test(bodyStripped);
+    const declaresUPrev = /\buniform\s+sampler2D\s+uPrevTex\b/.test(bodyStripped);
     const headerLines = [
       '#version 300 es',
       'precision highp float;',
       'in vec2 vUv;',
       'out vec4 _cfx_fragColor;',
       'uniform sampler2D uTex;',
+      ...(declaresUPrev ? [] : ['uniform sampler2D uPrevTex;']),
       'uniform float uTime;',
       'uniform float uBeat;',
       'uniform vec2 uResolution;',
@@ -381,6 +390,7 @@ export function transpileCustomShader(
       fragmentSource: `${headerLines.join('\n')}\n${body}`,
       headerLineCount: headerLines.length,
       params,
+      usesFeedback,
       safetyError: null,
     };
   }
@@ -391,6 +401,8 @@ export function transpileCustomShader(
   const params = parseGlslUniformParams(rawCode, BUILTIN_FILTER_UNIFORMS);
 
   const declaresUTex = /\buniform\s+sampler2D\s+uTex\b/.test(stripped);
+  const declaresUPrev = /\buniform\s+sampler2D\s+uPrevTex\b/.test(stripped);
+  const usesFeedback = /\buPrevTex\b/.test(stripped);
   const declaresUTime = /\buniform\s+float\s+uTime\b/.test(stripped);
   const declaresUBeat = /\buniform\s+float\s+uBeat\b/.test(stripped);
   const declaresURes = /\buniform\s+vec2\s+uResolution\b/.test(stripped);
@@ -407,6 +419,7 @@ export function transpileCustomShader(
     headerLines.push('#define gl_FragColor _cfx_fragColor');
   }
   if (!declaresUTex) headerLines.push('uniform sampler2D uTex;');
+  if (!declaresUPrev) headerLines.push('uniform sampler2D uPrevTex;');
   if (!declaresUTime) headerLines.push('uniform float uTime;');
   if (!declaresUBeat) headerLines.push('uniform float uBeat;');
   if (!declaresURes) headerLines.push('uniform vec2 uResolution;');
@@ -432,6 +445,7 @@ export function transpileCustomShader(
     fragmentSource: `${headerLines.join('\n')}\n${cleaned}`,
     headerLineCount: headerLines.length,
     params,
+    usesFeedback,
     safetyError: null,
   };
 }
@@ -727,27 +741,54 @@ vec4 transition(vec2 uv) {
 }
 `;
 
-export function buildAiPromptTemplate(kind: 'filter-shader' | 'transition-shader'): string {
+const GENERIC_PLACEHOLDER_NAMES = new Set([
+  '',
+  'new filter',
+  'my custom filter',
+  'new transition',
+  'my custom transition',
+  'untitled fx',
+  'crt retro',
+  'manga halftone',
+  'water ripple',
+  'cyber blinds',
+]);
+
+export function buildAiPromptTemplate(
+  kind: 'filter-shader' | 'transition-shader',
+  desiredEffect?: string
+): string {
+  const trimmed = (desiredEffect ?? '').trim();
+  const hasSpecificRequest =
+    trimmed.length > 0 && !GENERIC_PLACEHOLDER_NAMES.has(trimmed.toLowerCase());
+  const requestLine = hasSpecificRequest
+    ? `Visual effect I want: ${trimmed}`
+    : 'Visual effect I want: <PLEASE DESCRIBE YOUR DESIRED EFFECT HERE>';
+
   if (kind === 'transition-shader') {
     return [
       'Please write a GLSL video transition compatible with gl-transitions.com for GUGUGAGAVJ (WebGL 2.0).',
+      requestLine,
       'Requirements:',
       '1. Implement `vec4 transition(vec2 uv)` using `getFromColor(uv)`, `getToColor(uv)`, `progress` (0.0 to 1.0), and `ratio`.',
       '2. Optional parameters must use `uniform float name; // = default [min..max]` or `uniform bool name; // = false`.',
-      '3. Keep all `for` loops bounded (<= 32 iterations) and never use `while` loops.',
-      '4. Output ONLY the GLSL code block with no markdown wrapper needed.',
-      'Visual effect I want: [Describe your transition effect here, e.g. glitchy pixel shatter with neon flash]',
+      '3. Design the algorithm specifically to match the requested visual effect above with high visual impact.',
+      '4. Keep all `for` loops bounded (<= 32 iterations) and never use `while` loops.',
+      '5. Output ONLY the raw GLSL code with no explanation.',
     ].join('\n');
   }
 
   return [
     'Please write an ISF (Interactive Shader Format) post-processing filter for GUGUGAGAVJ (WebGL 2.0).',
+    requestLine,
     'Requirements:',
     '1. Start with a valid ISF JSON header comment `/*{ "DESCRIPTION": "...", "INPUTS": [ { "NAME": "inputImage", "TYPE": "image" }, ... ] }*/`.',
     '2. Add 2 to 4 useful `float` (with DEFAULT, MIN, MAX) or `bool` or `color` INPUTS so sliders are auto-generated.',
-    '3. Sample the video with `IMG_NORM_PIXEL(inputImage, isf_FragNormCoord)`. Available built-ins: `TIME`, `RENDERSIZE`, `uBeat` (0..1 beat pulse).',
-    '4. Write the final pixel to `gl_FragColor`. Keep `for` loops <= 32 iterations and never use `while` loops.',
-    '5. Output ONLY the ISF `.fs` shader code.',
-    'Visual effect I want: [Describe your filter effect here, e.g. dreamy anime bloom + VHS chromatic aberration]',
+    '3. Sample the current video frame with `IMG_NORM_PIXEL(inputImage, isf_FragNormCoord)`.',
+    '4. For temporal motion trails / afterimages / echo / Sandevistan / feedback effects, a built-in previous-frame texture `uPrevTex` is available directly via `IMG_NORM_PIXEL(uPrevTex, uv)` (no need to declare `uPrevTex` in INPUTS).',
+    '5. Other available built-ins: `TIME` (seconds), `RENDERSIZE` (vec2), `uBeat` (0..1 live beat pulse).',
+    '6. Design the visual algorithm specifically and faithfully for the requested effect above; write the final RGBA pixel to `gl_FragColor`.',
+    '7. Keep all `for` loops bounded (<= 32 iterations) and never use `while` loops.',
+    '8. Output ONLY the raw ISF `.fs` shader code with no explanation.',
   ].join('\n');
 }

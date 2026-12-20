@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildAiPromptTemplate,
   formatShaderCompileError,
   STARTER_CUSTOM_FX_PRESETS,
   transpileCustomShader,
@@ -65,4 +66,37 @@ test('formatShaderCompileError subtracts injected header line offset', () => {
   const raw = 'ERROR: 0:42: \'foo\' : undeclared identifier';
   const formatted = formatShaderCompileError(raw, 25);
   assert.equal(formatted, "Line 17 (col 0): 'foo' : undeclared identifier");
+});
+
+test('uPrevTex temporal feedback is detected only when referenced by filter shader', () => {
+  const crt = STARTER_CUSTOM_FX_PRESETS.find((p) => p.id === 'starter-crt-retro');
+  assert.equal(transpileCustomShader(crt.code, 'filter-shader').usesFeedback, false);
+
+  const sandevistan = `/*{
+    "DESCRIPTION": "Sandevistan trails",
+    "INPUTS": [
+      { "NAME": "inputImage", "TYPE": "image" },
+      { "NAME": "decay", "TYPE": "float", "DEFAULT": 0.85, "MIN": 0.0, "MAX": 0.96 }
+    ]
+  }*/
+  void main() {
+    vec2 uv = isf_FragNormCoord;
+    vec3 cur = IMG_NORM_PIXEL(inputImage, uv).rgb;
+    vec3 prev = IMG_NORM_PIXEL(uPrevTex, uv).rgb;
+    gl_FragColor = vec4(max(cur, prev * decay), 1.0);
+  }`;
+  const res = transpileCustomShader(sandevistan, 'filter-shader');
+  assert.equal(res.safetyError, null);
+  assert.equal(res.usesFeedback, true);
+  assert.ok(res.fragmentSource.includes('uniform sampler2D uPrevTex;'));
+});
+
+test('buildAiPromptTemplate injects user effect description and omits misleading examples', () => {
+  const prompt = buildAiPromptTemplate('filter-shader', '赛博拖影，斯安威斯坦');
+  assert.ok(prompt.includes('Visual effect I want: 赛博拖影，斯安威斯坦'));
+  assert.ok(prompt.includes('uPrevTex'));
+  assert.ok(!prompt.includes('dreamy anime bloom'));
+
+  const generic = buildAiPromptTemplate('filter-shader', 'CRT Retro');
+  assert.ok(generic.includes('<PLEASE DESCRIBE YOUR DESIRED EFFECT HERE>'));
 });

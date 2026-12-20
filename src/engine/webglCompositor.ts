@@ -123,6 +123,15 @@ interface CachedCustomProgram {
   uniformLocs: Map<string, WebGLUniformLocation | null>;
 }
 
+interface FeedbackTarget {
+  fbos: [WebGLFramebuffer, WebGLFramebuffer];
+  texs: [WebGLTexture, WebGLTexture];
+  readIdx: 0 | 1;
+  width: number;
+  height: number;
+  initialized: boolean;
+}
+
 export class WebGLCompositor {
   private canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext;
@@ -158,6 +167,7 @@ export class WebGLCompositor {
   private matteTexHeight = 0;
   private matteInitialized = false;
   private customPrograms = new Map<string, CachedCustomProgram>();
+  private feedbackTargets = new Map<string, FeedbackTarget>();
   private frameIndex = 0;
 
   private uniforms: CompositorUniforms | null = null;
@@ -538,6 +548,51 @@ export class WebGLCompositor {
     }
   }
 
+  private ensureFeedbackTarget(fxId: string, width: number, height: number): FeedbackTarget {
+    const gl = this.gl;
+    const existing = this.feedbackTargets.get(fxId);
+    if (existing) {
+      if (existing.width !== width || existing.height !== height) {
+        for (const tex of existing.texs) {
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        }
+        existing.width = width;
+        existing.height = height;
+        existing.initialized = false;
+      }
+      return existing;
+    }
+
+    const make = () => {
+      const fbo = gl.createFramebuffer();
+      const tex = gl.createTexture();
+      if (!fbo || !tex) throw new Error('Failed to allocate feedback FBO');
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { fbo, tex };
+    };
+    const a = make();
+    const b = make();
+    const target: FeedbackTarget = {
+      fbos: [a.fbo, b.fbo],
+      texs: [a.tex, b.tex],
+      readIdx: 0,
+      width,
+      height,
+      initialized: false,
+    };
+    this.feedbackTargets.set(fxId, target);
+    return target;
+  }
+
   private disposeCustomProgramEntry(entry: CachedCustomProgram): void {
     const gl = this.gl;
     if (entry.vs) gl.deleteShader(entry.vs);
@@ -903,10 +958,13 @@ export class WebGLCompositor {
       item: CustomFxItem;
       entry: CachedCustomProgram;
       params: CustomFxParamDef[];
+      usesFeedback: boolean;
     }> = [];
+    const activeEnabledSet = new Set<string>();
     if (!isBlackout) {
       const enabledIds = customFxManager.getEnabledFilterIds();
       for (const fxId of enabledIds) {
+        activeEnabledSet.add(fxId);
         const item = customFxManager.getItemById(fxId);
         if (!item || item.kind !== 'filter-shader') continue;
         const transpiled = customFxManager.getTranspiled(fxId);
@@ -919,8 +977,19 @@ export class WebGLCompositor {
           fxId
         );
         if (entry && entry.status === 'ready') {
-          readyCustomFilters.push({ item, entry, params: transpiled.params });
+          readyCustomFilters.push({
+            item,
+            entry,
+            params: transpiled.params,
+            usesFeedback: transpiled.usesFeedback,
+          });
         }
+      }
+    }
+    // Reset temporal feedback history for disabled filters so re-enabling starts cleanly
+    for (const [fbId, fb] of this.feedbackTargets) {
+      if (!activeEnabledSet.has(fbId)) {
+        fb.initialized = false;
       }
     }
 
@@ -1364,6 +1433,55 @@ export class WebGLCompositor {
       for (let i = 0; i < readyCustomFilters.length; i++) {
         const cf = readyCustomFilters[i];
         const isFinalDraw = !needBuiltInMasterPass && i === readyCustomFilters.length - 1;
+
+        if (cf.usesFeedback) {
+          // Double-buffered temporal feedback path (`uPrevTex`) for motion trails / Sandevistan / echo
+          const fb = this.ensureFeedbackTarget(cf.item.id, W, H);
+          const writeIdx: 0 | 1 = fb.readIdx === 0 ? 1 : 0;
+          const prevTex = fb.initialized ? fb.texs[fb.readIdx] : currentReadTex;
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fb.fbos[writeIdx]);
+          gl.viewport(0, 0, W, H);
+          gl.useProgram(cf.entry.program);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, currentReadTex);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, prevTex);
+
+          const uTexLoc = this.getCustomUniformLoc(cf.entry, 'uTex');
+          const uPrevLoc = this.getCustomUniformLoc(cf.entry, 'uPrevTex');
+          const uTimeLoc = this.getCustomUniformLoc(cf.entry, 'uTime');
+          const uBeatLoc = this.getCustomUniformLoc(cf.entry, 'uBeat');
+          const uResLoc = this.getCustomUniformLoc(cf.entry, 'uResolution');
+          const uFrameLoc = this.getCustomUniformLoc(cf.entry, 'uFrameIndex');
+          if (uTexLoc) gl.uniform1i(uTexLoc, 0);
+          if (uPrevLoc) gl.uniform1i(uPrevLoc, 1);
+          if (uTimeLoc) gl.uniform1f(uTimeLoc, elapsedSec);
+          if (uBeatLoc) gl.uniform1f(uBeatLoc, this.beatFxArr[0]);
+          if (uResLoc) gl.uniform2f(uResLoc, W, H);
+          if (uFrameLoc) gl.uniform1i(uFrameLoc, this.frameIndex);
+
+          this.bindCustomParamUniforms(cf.entry, cf.item.id, cf.params);
+
+          gl.bindVertexArray(cf.entry.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+          fb.readIdx = writeIdx;
+          fb.initialized = true;
+
+          if (isFinalDraw) {
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb.fbos[writeIdx]);
+            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+            gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+          } else {
+            currentReadTex = fb.texs[writeIdx];
+          }
+          continue;
+        }
+
         const targetFbo = isFinalDraw ? null : writeToPing ? this.pingFbo : this.fbo;
         const nextReadTex = writeToPing ? this.pingTex! : this.fboTex;
 
@@ -1455,6 +1573,13 @@ export class WebGLCompositor {
       this.disposeCustomProgramEntry(entry);
     }
     this.customPrograms.clear();
+    for (const fb of this.feedbackTargets.values()) {
+      gl.deleteFramebuffer(fb.fbos[0]);
+      gl.deleteFramebuffer(fb.fbos[1]);
+      gl.deleteTexture(fb.texs[0]);
+      gl.deleteTexture(fb.texs[1]);
+    }
+    this.feedbackTargets.clear();
     gl.deleteTexture(this.fboTex);
     gl.deleteFramebuffer(this.fbo);
     if (this.pingTex) gl.deleteTexture(this.pingTex);
